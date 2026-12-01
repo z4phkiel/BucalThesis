@@ -397,7 +397,7 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     box-shadow: 0 8px 18px rgba(67, 106, 51, 0.28);
-    transition: transform 0.15s, box-shadow 0.2s, background-color 0.2s;
+    transition: transform 0.15s, box-shadow 0.2s, background-color 0.2s, scale 0.16s ease-out;
 }
 
 .main-content .btn-primary:hover {
@@ -448,6 +448,20 @@
     --bs-alert-color: var(--ix-green-900);
     --bs-alert-bg: #edf3ea;
     --bs-alert-border-color: var(--ix-green-500);
+}
+
+/* Faculty's forecast (dashboard_data.html): each count large under its label */
+.forecast-count {
+    margin-top: 6px;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.forecast-count-unit {
+    font-size: 0.95rem;
+    font-weight: 600;
 }
 
 .main-content .alert .text-dark {
@@ -515,7 +529,6 @@
     border-left: 5px solid var(--ix-brick);
     border-radius: 12px;
     box-shadow: 0 12px 28px -8px rgba(53, 90, 37, 0.45);
-    animation: confirm-toast-in 0.18s ease-out;
 }
 
 /* only focused by confirm-toast.js while it waits, never tabbed to */
@@ -573,7 +586,7 @@
     background: var(--ix-khaki-100);
     border: 1.5px solid var(--ix-khaki-500);
     border-radius: 10px;
-    transition: background-color 0.15s, color 0.15s;
+    transition: background-color 0.15s, color 0.15s, scale 0.16s ease-out;
 }
 
 .confirm-toast-btn:hover {
@@ -613,14 +626,6 @@
     border-color: #fecaca;
 }
 
-@keyframes confirm-toast-in {
-    from { opacity: 0; transform: translateY(-8px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .confirm-toast { animation: none; }
-}
-
 /* ---------- Log out window (dashboard.html): the popups' khaki top edge, with the confirm toast's buttons.
    Scoped to its id, since linkagefiles.css styles .modal only on its own pages ---------- */
 #logoutModal .modal-dialog {
@@ -644,16 +649,6 @@
 #logoutModal ~ .modal-backdrop {
     --bs-backdrop-bg: var(--ix-green-900);
     --bs-backdrop-opacity: 0.55;
-}
-
-/* opens with a small pop instead of Bootstrap's slide down */
-#logoutModal.fade .modal-dialog {
-    transform: scale(0.94);
-    transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25);
-}
-
-#logoutModal.show .modal-dialog {
-    transform: none;
 }
 
 .logout-badge {
@@ -712,7 +707,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #logoutModal.fade .modal-dialog { transition: none; }
     #logoutModal.show .logout-arrow { animation: none; }
 }
 
@@ -1111,7 +1105,7 @@ body:has(#metricEditFab) .main-content > .p-4 {
     border: 2px solid var(--ix-khaki-500);
     border-radius: 999px;
     box-shadow: 0 8px 18px rgba(67, 106, 51, 0.28);
-    transition: box-shadow 0.2s, transform 0.15s;
+    transition: box-shadow 0.2s, transform 0.15s, scale 0.16s ease-out;
 }
 
 .metric-fab[hidden] {
@@ -1641,6 +1635,16 @@ body.is-navigating .sidebar .nav-link.is-navigation-target {
 
 .skel-value {
     height: 22px;
+}
+
+/* Faculty's forecast tiles: a 24px label line, then the count's line (.forecast-count), so nothing moves on arrival */
+.skel-count-tile .skel:first-child {
+    margin-block: 5px;
+}
+
+.skel-count {
+    height: 28px;
+    margin: 11px 0 6px;
 }
 
 .skel-alert-column {
@@ -2194,6 +2198,11 @@ body.is-navigating .sidebar .nav-link.is-navigation-target {
 .dash-item:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgba(93, 134, 75, 0.3);
+}
+
+/* listed but not linked (Faculty can't open enrollment forms), so nothing to hover */
+div.dash-item:hover {
+    background: none;
 }
 
 .dash-item-text {

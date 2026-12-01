@@ -1,6 +1,8 @@
-{# The dashboard's data, requested by dashboard.js after the page appears. The script copies each part into the matching element on the page. #}
+{# The dashboard's data, requested by dashboard.js after the page appears. The script copies each part into the matching element on the page.
+   Without view_metrics (Faculty) there is no table, and the forecast is the predicted and actual count alone. #}
 {% from 'dashboard_placeholders.html' import metrics_table_head %}
 
+{% if can('view_metrics') %}
 <div id="metricsTable">
     <table class="table table-striped table-hover align-middle">
         {{ metrics_table_head() }}
@@ -38,8 +40,32 @@
         </tbody>
     </table>
 </div>
+{% endif %}
 
 <div id="forecastCard">
+    {% if not can('view_metrics') %}
+    <div class="card-body">
+        <h5 class="card-title text-dark mb-3">Enrollment Forecast</h5>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <div class="alert alert-info mb-0 h-100">
+                    <div><strong>Predicted Enrollees</strong>{% if target_year %} <span class="small">for S.Y. {{ target_year }}</span>{% endif %}</div>
+                    <div class="forecast-count text-dark">
+                        {% if pred_next_year is not none %}{{ pred_next_year }} <span class="forecast-count-unit">enrollees</span>{% else %}<span class="forecast-count-unit">Insufficient data</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="alert alert-secondary mb-0 h-100">
+                    <div><strong>Actual Enrollees</strong>{% if actual_year %} <span class="small">for S.Y. {{ actual_year }}</span>{% endif %}</div>
+                    <div class="forecast-count text-dark">
+                        {% if actual_count is not none %}{{ actual_count }} <span class="forecast-count-unit">enrollees</span>{% else %}<span class="forecast-count-unit">Not yet submitted</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
     <div class="card-body">
         <h5 class="card-title text-dark mb-3">Enrollment Forecast & Model Performance</h5>
         <p class="text-muted small">Computed automatically using a lagged Ridge regression model based on the prior year's enrollee count, retention rate and cohort survival rate.</p>
@@ -99,6 +125,7 @@
         <p class="text-muted small mt-3 mb-0">{{ forecast_note }}</p>
         {% endif %}
     </div>
+    {% endif %}
 </div>
 
 <div id="recentStudents">
@@ -107,8 +134,10 @@
         {% for s in recent_students %}
         {# Same name, grade and gender format as the Masterlist #}
         {% set full_name = s.last_name ~ ', ' ~ [s.first_name, s.middle_name, s.extension_name] | select | join(' ') %}
+        {# A role that can't open enrollment forms (Faculty) gets the list without links to them #}
+        {% set tag = 'a' if can('view_enrollment') else 'div' %}
         <li>
-            <a class="dash-item" href="{{ url_for('main.student_detail', student_id=s.id) }}">
+            <{{ tag }} class="dash-item"{% if tag == 'a' %} href="{{ url_for('main.student_detail', student_id=s.id) }}"{% endif %}>
                 <span class="recent-avatar" aria-hidden="true">{{ ((s.first_name or '')[:1] ~ (s.last_name or '')[:1]) | upper }}</span>
                 <span class="dash-item-text">
                     <span class="dash-item-title" title="{{ full_name }}">{{ full_name }}</span>
@@ -120,7 +149,7 @@
                         {{ s.sex | capitalize if s.sex else '—' }}
                     </span>
                 </span>
-            </a>
+            </{{ tag }}>
         </li>
         {% endfor %}
     </ul>

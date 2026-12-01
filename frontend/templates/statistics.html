@@ -125,6 +125,66 @@
         </div>
     </div>
 
+    {# The checks the panel asked for: two on the inputs and fit (training years), two on the past predictions #}
+    {% if mape is not none %}
+    <div id="statChecksCard" class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title stat-chart-title mb-2">Model checks</h5>
+            <div class="table-responsive">
+                <table id="statChecks" class="table table-striped align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Check</th>
+                            <th>Result</th>
+                            <th>Measured on</th>
+                            <th>What it shows</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for name, value in vif.items() %}
+                        <tr>
+                            <td>VIF, {{ name.replace('_', ' ') }}</td>
+                            <td>{{ value ~ (' (below 5)' if value < 5 else ' (5 or above)') if value is not none else 'N/A' }}</td>
+                            <td>{{ trained_years }} training years</td>
+                            <td>How much the other two inputs already explain this one. Below 5, it adds information of its own.</td>
+                        </tr>
+                        {% endfor %}
+                        <tr>
+                            <td>R<sup>2</sup></td>
+                            <td>{{ '%.2f' | format(fit_r2) }}</td>
+                            <td>{{ trained_years }} training years</td>
+                            <td>Share of the rise and fall in enrollment the model explains. 1 is a perfect fit.</td>
+                        </tr>
+                        <tr>
+                            <td>Adjusted R<sup>2</sup></td>
+                            <td>{{ '%.2f' | format(adjusted_r2) }}</td>
+                            <td>{{ trained_years }} training years</td>
+                            <td>R<sup>2</sup> with a penalty for each of the 3 inputs, so an input that doesn't help lowers it.</td>
+                        </tr>
+                        <tr>
+                            <td>RMSE</td>
+                            <td>{{ rmse }} enrollees</td>
+                            <td>{{ tested_years }} past predictions</td>
+                            <td>A typical miss, with large misses counting more. Closer to 0 is better.</td>
+                        </tr>
+                        <tr>
+                            <td>RME</td>
+                            <td>{{ '%+.1f' | format(rme) }}%</td>
+                            <td>{{ tested_years }} past predictions</td>
+                            <td>Relative mean error: above 0 the model ran high, below 0 low. Near 0 means no lean, not accuracy.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted stat-caption">
+                R<sup>2</sup> and Adjusted R<sup>2</sup> describe the years the model learned from, so they look better than the
+                R<sup>2</sup> against the earlier years' average above and don't measure forecast accuracy. RMSE and RME come from
+                the same past predictions as the year-by-year table below.
+            </p>
+        </div>
+    </div>
+    {% endif %}
+
     <div id="statTableCard" class="card shadow-sm">
         <div class="card-body">
             <div class="stat-table-head">
@@ -182,66 +242,6 @@
             {% endif %}
         </div>
     </div>
-
-    {# The checks the panel asked for: two on the inputs and fit (training years), two on the past predictions #}
-    {% if mape is not none %}
-    <div id="statChecksCard" class="card shadow-sm mt-3">
-        <div class="card-body">
-            <h5 class="card-title stat-chart-title mb-2">Model checks</h5>
-            <div class="table-responsive">
-                <table id="statChecks" class="table table-striped align-middle mb-0">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Check</th>
-                            <th>Result</th>
-                            <th>Measured on</th>
-                            <th>What it shows</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for name, value in vif.items() %}
-                        <tr>
-                            <td>VIF, {{ name.replace('_', ' ') }}</td>
-                            <td>{{ value ~ (' (below 5)' if value < 5 else ' (5 or above)') if value is not none else 'N/A' }}</td>
-                            <td>{{ trained_years }} training years</td>
-                            <td>How much the other two inputs already explain this one. Below 5, it adds information of its own.</td>
-                        </tr>
-                        {% endfor %}
-                        <tr>
-                            <td>R<sup>2</sup></td>
-                            <td>{{ '%.2f' | format(fit_r2) }}</td>
-                            <td>{{ trained_years }} training years</td>
-                            <td>Share of the rise and fall in enrollment the model explains. 1 is a perfect fit.</td>
-                        </tr>
-                        <tr>
-                            <td>Adjusted R<sup>2</sup></td>
-                            <td>{{ '%.2f' | format(adjusted_r2) }}</td>
-                            <td>{{ trained_years }} training years</td>
-                            <td>R<sup>2</sup> with a penalty for each of the 3 inputs, so an input that doesn't help lowers it.</td>
-                        </tr>
-                        <tr>
-                            <td>RMSE</td>
-                            <td>{{ rmse }} enrollees</td>
-                            <td>{{ tested_years }} past predictions</td>
-                            <td>A typical miss, with large misses counting more. Closer to 0 is better.</td>
-                        </tr>
-                        <tr>
-                            <td>RME</td>
-                            <td>{{ '%+.1f' | format(rme) }}%</td>
-                            <td>{{ tested_years }} past predictions</td>
-                            <td>Relative mean error: above 0 the model ran high, below 0 low. Near 0 means no lean, not accuracy.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <p class="text-muted stat-caption">
-                R<sup>2</sup> and Adjusted R<sup>2</sup> describe the years the model learned from, so they look better than the
-                R<sup>2</sup> against the earlier years' average above and don't measure forecast accuracy. RMSE and RME come from
-                the same past predictions as the table.
-            </p>
-        </div>
-    </div>
-    {% endif %}
 
     <script type="application/json" id="statisticsData">{{ years | tojson }}</script>
     {% else %}

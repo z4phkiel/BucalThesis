@@ -29,7 +29,12 @@ window.confirmToast = (function () {
         const closing = open;
         open = null;
         clearTimeout(closing.timer);
-        closing.toast.remove();
+        // Slides back out (motion.css, .is-leaving), then goes; at once when there is no animation (reduced motion)
+        closing.toast.inert = true;
+        closing.toast.classList.add('is-leaving');
+        Promise.all(closing.toast.getAnimations().map(function (a) { return a.finished; }))
+            .catch(function () {})
+            .then(function () { closing.toast.remove(); });
         if (!closing.confirmed && closing.onCancel) closing.onCancel();
         if (refocus && closing.opener && closing.opener.isConnected) closing.opener.focus();
     }

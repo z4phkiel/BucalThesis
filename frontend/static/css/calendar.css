@@ -121,10 +121,9 @@
     box-shadow: 0 12px 30px -12px rgba(53, 90, 37, 0.28);
 }
 
-/* used when the day popup opens */
+/* used when the day popup opens: it grows from 0.95, like the app's other popups (motion.css) */
 @keyframes cl-in {
-    from { opacity: 0; transform: translateY(14px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; scale: 0.95; }
 }
 
 /* ---------- Month header and buttons ---------- */
@@ -148,7 +147,7 @@
     color: var(--cl-green-700);
     background: var(--cl-khaki-100);
     border: 1.5px solid var(--cl-khaki-500);
-    transition: background-color 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s;
+    transition: background-color 0.15s, color 0.15s, transform 0.15s, box-shadow 0.15s, scale 0.16s ease-out;
 }
 
 .cal-nav button {
@@ -550,7 +549,11 @@
     border-top: 6px solid var(--cl-khaki-500);
     border-radius: 18px;
     box-shadow: 0 30px 60px -15px rgba(30, 48, 22, 0.55);
-    animation: cl-in 0.3s ease-out;
+    animation: cl-in var(--motion-enter) var(--motion-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cal-modal { animation: none; }
 }
 
 .cal-modal h3 {

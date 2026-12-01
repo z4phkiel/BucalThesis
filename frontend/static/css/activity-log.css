@@ -21,7 +21,7 @@
     background: transparent;
     border: 1.5px solid var(--ix-khaki-500);
     border-radius: 50%;
-    transition: background-color 0.15s, color 0.15s;
+    transition: background-color 0.15s, color 0.15s, scale 0.16s ease-out;
 }
 
 .activity-toggle svg {
@@ -85,7 +85,8 @@
     border-top: 5px solid var(--ix-khaki-500);
     border-radius: 16px;
     box-shadow: 0 24px 48px -12px rgba(30, 48, 22, 0.45);
-    animation: activity-in 0.15s ease-out;
+    transform-origin: top left;     /* grows out of the sidebar's bell */
+    animation: activity-in var(--motion-enter) var(--motion-out);
 }
 
 /* display: flex above would otherwise keep it on screen */
@@ -94,7 +95,23 @@
 }
 
 @keyframes activity-in {
-    from { opacity: 0; transform: translateY(-6px); }
+    from { opacity: 0; scale: 0.95; translate: -8px 0; }
+}
+
+/* the entries settle one after another, 30 ms apart, each time the list arrives */
+#activityList .dash-list > li {
+    animation: activity-row-in var(--motion-enter) var(--motion-out) backwards;
+}
+
+#activityList .dash-list > li:nth-child(2) { animation-delay: 30ms; }
+#activityList .dash-list > li:nth-child(3) { animation-delay: 60ms; }
+#activityList .dash-list > li:nth-child(4) { animation-delay: 90ms; }
+#activityList .dash-list > li:nth-child(5) { animation-delay: 120ms; }
+#activityList .dash-list > li:nth-child(6) { animation-delay: 150ms; }
+#activityList .dash-list > li:nth-child(n+7) { animation-delay: 180ms; }
+
+@keyframes activity-row-in {
+    from { opacity: 0; translate: 0 6px; }
 }
 
 .activity-head {
@@ -222,6 +239,7 @@
 }
 
 .page-tab {
+    position: relative;
     display: inline-block;
     margin-bottom: -1px;
     padding: 6px 14px 7px;
@@ -234,7 +252,7 @@
     border: 0;
     border-bottom: 3px solid transparent;
     border-radius: 8px 8px 0 0;
-    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s, scale 0.16s ease-out;
 }
 
 button.page-tab:hover {
@@ -244,7 +262,24 @@ button.page-tab:hover {
 
 .page-tab.active {
     color: var(--ix-green-700);
-    border-bottom-color: var(--ix-green-600);
+}
+
+/* The active tab's line, over its transparent bottom border. On a switch it slides over from the tab that was open,
+   as one line (activity-log.js gives the distance and width), instead of one line vanishing and another appearing */
+.page-tab.active::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -3px;
+    left: 0;
+    height: 3px;
+    background: var(--ix-green-600);
+    transform-origin: left;
+    animation: tab-line-in 0.26s var(--motion-move);
+}
+
+@keyframes tab-line-in {
+    from { translate: var(--tab-from-x, 0) 0; scale: var(--tab-from-scale, 1) 1; }
 }
 
 .page-tab:focus-visible {
@@ -404,7 +439,9 @@ button.page-tab:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .activity-card {
+    .activity-card,
+    #activityList .dash-list > li,
+    .page-tab.active::before {
         animation: none;
     }
 

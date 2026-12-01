@@ -571,8 +571,9 @@ def index():
 @main_bp.route("/dashboard/data")
 def dashboard_data():
     ensure_current_school_year_metric()
-    metrics = YearlyMetric.query.order_by(YearlyMetric.school_year.desc()).all()
     all_metrics_asc = YearlyMetric.query.order_by(YearlyMetric.school_year.asc()).all()
+    # The table of yearly metrics only goes to a role that may see it; Faculty get the forecast's two counts alone
+    metrics = all_metrics_asc[::-1] if can(session.get('role'), 'view_metrics') else []
 
     # Newest first, as on the Masterlist. Only the columns the card shows: a full row carries the signature image.
     recent_students = active(Enrollment).with_entities(

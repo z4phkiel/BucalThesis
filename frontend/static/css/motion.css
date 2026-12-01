@@ -1,0 +1,112 @@
+/* Shared motion for the signed-in pages and Sign In (animation.md). Popups grow from 0.95 with an ease-out and leave
+   about 20% faster with an ease-in, menus drop out of their button, buttons give a little on press, messages slide
+   in from the edge they sit against, and nothing bounces. Only movement lives here; colours stay in the page
+   stylesheets. Linked after Bootstrap, so its .btn and .modal rules are replaced, not added to. */
+:root {
+    --motion-out: cubic-bezier(0.23, 1, 0.32, 1);      /* entrances: quick start, long gentle stop */
+    --motion-in: cubic-bezier(0.55, 0, 1, 0.45);       /* exits: gather speed and go */
+    --motion-move: cubic-bezier(0.65, 0, 0.35, 1);     /* from one place to another: ease-in-out */
+    --motion-enter: 220ms;
+    --motion-exit: 180ms;       /* about 20% shorter than entering */
+}
+
+/* ---------- Press: a button gives a little under the pointer. Kept with reduced motion: it is feedback, not travel.
+   A stylesheet that sets its own transition for one of these adds "scale 0.16s ease-out" to it. ---------- */
+:is(.btn, .confirm-toast-btn, .row-actions, .student-actions, .metric-fab, .cal-btn, .stat-step,
+    .activity-toggle, .page-tab, .field-toggle, .notice-button):not(:disabled):active {
+    scale: 0.97;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Bootstrap's own list, plus the press */
+    .btn {
+        transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out,
+                    box-shadow 0.15s ease-in-out, scale 0.16s ease-out;
+    }
+
+    /* ---------- Menus drop out of their button. translate, not scale: Bootstrap places a menu with transform,
+       and scale would scale that placement too. Closing is instant, as Bootstrap hides it at once. ---------- */
+    .dropdown-menu.show {
+        animation: menu-in 180ms var(--motion-out);
+    }
+
+    /* opened upward near the bottom of the screen, so it rises out of its button instead */
+    .dropdown-menu.show[data-popper-placement^="top"] {
+        animation-name: menu-in-up;
+    }
+
+    /* ---------- Popups grow from 0.95 instead of Bootstrap's slide from 50px above. Bootstrap times opening by
+       the dialog's transition and closing by the popup's, so the two exits share one length. ---------- */
+    .modal.fade {
+        transition: opacity var(--motion-exit) var(--motion-in);
+    }
+
+    .modal.fade.show {
+        transition: opacity var(--motion-enter) var(--motion-out);
+    }
+
+    .modal.fade .modal-dialog {
+        transform: none;
+        scale: 0.95;
+        transition: scale var(--motion-exit) var(--motion-in);
+    }
+
+    .modal.show .modal-dialog {
+        scale: 1;
+        transition: scale var(--motion-enter) var(--motion-out);
+    }
+
+    /* a click outside a popup that must be answered: the small swell Bootstrap gives it */
+    .modal.modal-static .modal-dialog {
+        scale: 1.02;
+    }
+
+    /* ---------- Messages and the confirmation toast slide in from the right edge they sit against ---------- */
+    .flash-stack .alert,
+    .confirm-toast {
+        animation: toast-in var(--motion-enter) var(--motion-out);
+    }
+
+    /* Bootstrap closes a message by removing .show and waits for the first transition listed */
+    .flash-stack .alert.fade {
+        transition: opacity var(--motion-exit) var(--motion-in), translate var(--motion-exit) var(--motion-in);
+    }
+
+    .flash-stack .alert.fade:not(.show) {
+        translate: 24px 0;
+    }
+
+    /* a saved change: one soft ring once it has arrived. An outline, so each page's own shadow is left alone. */
+    .flash-stack .alert-success {
+        animation: toast-in var(--motion-enter) var(--motion-out), success-pulse 0.7s ease-out var(--motion-enter);
+    }
+
+    /* confirm-toast.js removes the toast once this has played. Out of the flow while it goes, so the message that
+       follows it ("Moved ... to the Archives.") takes its place underneath instead of jumping up afterwards. */
+    .confirm-toast.is-leaving {
+        position: absolute;
+        width: 100%;
+        animation: toast-out var(--motion-exit) var(--motion-in) forwards;
+    }
+}
+
+@keyframes menu-in {
+    from { opacity: 0; translate: 0 -6px; }
+}
+
+@keyframes menu-in-up {
+    from { opacity: 0; translate: 0 6px; }
+}
+
+@keyframes toast-in {
+    from { opacity: 0; translate: 24px 0; }
+}
+
+@keyframes toast-out {
+    to { opacity: 0; translate: 24px 0; }
+}
+
+@keyframes success-pulse {
+    from { outline: 2px solid rgba(93, 134, 75, 0.55); outline-offset: 0; }
+    to   { outline: 2px solid rgba(93, 134, 75, 0); outline-offset: 8px; }
+}

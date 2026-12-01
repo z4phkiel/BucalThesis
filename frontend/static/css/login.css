@@ -340,7 +340,7 @@ body {
     background: transparent;
     border: 0;
     border-radius: 8px;
-    transition: color 0.2s, background-color 0.2s;
+    transition: color 0.2s, background-color 0.2s, scale 0.16s ease-out;
 }
 
 .field-toggle:hover,
@@ -361,13 +361,23 @@ body {
     stroke-linejoin: round;
 }
 
+/* The open and crossed-out eyes share one spot (grid-area above) and cross-fade with a slight blur and shrink,
+   instead of one blinking out and the other in */
+.field-toggle svg {
+    transition: opacity 0.2s ease-out, scale 0.2s ease-out, filter 0.2s ease-out;
+}
+
 .field-toggle .eye-closed,
 .field-toggle[aria-pressed="true"] .eye-open {
-    display: none;
+    opacity: 0;
+    scale: 0.6;
+    filter: blur(2px);
 }
 
 .field-toggle[aria-pressed="true"] .eye-closed {
-    display: block;
+    opacity: 1;
+    scale: 1;
+    filter: none;
 }
 
 /* ---------- An empty field on Sign In (login.js): brick border, icon and ring, a short shake, and the message
@@ -461,7 +471,7 @@ body {
     --bs-btn-disabled-opacity: 0.85;
     border-radius: 10px;
     box-shadow: 0 12px 22px -14px rgba(53, 90, 37, 0.8);
-    transition: transform 0.15s, background-color 0.2s;
+    transition: transform 0.15s, background-color 0.2s, scale 0.16s ease-out;
 }
 
 .login-button svg {
@@ -513,7 +523,7 @@ body {
     border: 1.5px solid var(--border);
     border-radius: 50%;
     box-shadow: 0 8px 16px -10px rgba(30, 48, 22, 0.5);
-    transition: background-color 0.2s, transform 0.15s;
+    transition: background-color 0.2s, transform 0.15s, scale 0.16s ease-out;
 }
 
 .notice-button:hover {
@@ -684,5 +694,16 @@ body {
     .back-home::before,
     .notice-button {
         transition: none;
+    }
+
+    /* the eyes still cross-fade, without the shrink and blur */
+    .field-toggle svg {
+        transition: opacity 0.2s ease-out;
+    }
+
+    .field-toggle .eye-closed,
+    .field-toggle[aria-pressed="true"] .eye-open {
+        scale: none;
+        filter: none;
     }
 }

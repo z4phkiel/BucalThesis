@@ -89,12 +89,12 @@
     <span class="visually-hidden">Loading the dashboard</span>
     <div class="skel-head">
         <div class="skel-title skel-title-dashboard">Dashboard Overview</div>
-        <span class="skel skel-button"></span>
+        {% if can('view_metrics') %}<span class="skel skel-button"></span>{% endif %}
     </div>
     <div class="skel-dash-row">
         <div class="skel-card">
             <div class="skel-card-body">
-                {{ forecast_placeholder() }}
+                {{ forecast_placeholder(simple=not can('view_metrics')) }}
             </div>
         </div>
         <div class="skel-card">

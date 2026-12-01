@@ -321,6 +321,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const target = selectable[targets[event.key]];
         if (target !== undefined) {
             select(target);
+        } else if (view && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // Past the first or last year the band gives a little toward the arrow and springs back, so the key
+            // visibly did something. translate adds to the band's own transform, so its position is untouched.
+            const give = `${targets[event.key] < 0 ? -6 : 6}px 0`;
+            view.band.animate([{ translate: '0 0' }, { translate: give, offset: 0.35 }, { translate: '0 0' }],
+                              { duration: 320, easing: 'ease-out' });
         }
     });
 

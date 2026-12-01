@@ -13,9 +13,9 @@ from backend.models import ROLES, SUPER_ADMIN
 # ==========================================================
 PERMISSIONS = {
     # Dashboard
-    'view_dashboard':    "Open the Dashboard: yearly metrics, forecast, recently enrolled students and this week's events",
-    'view_metrics':      'Open the statistics page (predicted vs actual enrollment)',
-    'edit_metrics':      'Edit the yearly metrics and mark a year abnormal. Needs view_dashboard',
+    'view_dashboard':    "Open the Dashboard: the enrollee forecast (predicted and actual count), recently enrolled students and this week's events",
+    'view_metrics':      "See the yearly metrics and the forecast's accuracy on the Dashboard, and open the statistics page (predicted vs actual enrollment). Needs view_dashboard",
+    'edit_metrics':      'Edit the yearly metrics and mark a year abnormal. Needs view_metrics',
 
     # Enrollment, Masterlist and grades
     'submit_enrollment': 'Open the Enrollment Form and submit new enrollments',
@@ -57,7 +57,6 @@ ROLE_PERMISSIONS = {
         'view_masterlist', 'view_enrollment', 'view_grades',
         'view_calendar',
         'view_linkage',
-        'view_accounts',
         'view_activity',
     },
     'admin': {
@@ -70,6 +69,7 @@ ROLE_PERMISSIONS = {
         'view_activity',
     },
     'faculty': {
+        'view_dashboard',
         'view_masterlist', 'view_grades',
         'view_calendar',
         'view_linkage',

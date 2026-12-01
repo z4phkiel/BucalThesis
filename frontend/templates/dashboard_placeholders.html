@@ -1,6 +1,18 @@
 {# Placeholders for the dashboard's data, shared by the page itself and its skeleton in page_skeletons.html #}
 
-{% macro forecast_placeholder() %}
+{# simple: Faculty's forecast, the predicted and the actual count side by side #}
+{% macro forecast_placeholder(simple=False) %}
+{% if simple %}
+<div class="skel-card-title">Enrollment Forecast</div>
+<div class="skel-alerts">
+    {% for green in [False, True] %}
+    <div class="skel-alert{{ ' skel-alert-green' if green }} skel-count-tile">
+        <span class="skel" style="width: 64%"></span>
+        <span class="skel skel-count" style="width: 46%"></span>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
 <div class="skel-card-title">Enrollment Forecast &amp; Model Performance</div>
 <span class="skel skel-note" style="width: 62%"></span>
 <div class="skel-alerts">
@@ -25,6 +37,7 @@
     </div>
 </div>
 <span class="skel skel-footnote" style="width: 72%"></span>
+{% endif %}
 {% endmacro %}
 
 {# Four list rows for the dashboard's small cards: a round marker (students) or a square one (event dates) #}

@@ -156,6 +156,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const detailsLoading = pane.querySelector('[data-activity-placeholder]').innerHTML;
     const tab = bootstrap.Tab.getOrCreateInstance(tabButton);
 
+    // The opening tab's line starts over the tab that was open, then slides into place (activity-log.css, tab-line-in)
+    tabButton.parentElement.addEventListener('show.bs.tab', function (event) {
+        const from = event.relatedTarget;
+        const to = event.target;
+        if (from) {
+            to.style.setProperty('--tab-from-x', `${from.offsetLeft - to.offsetLeft}px`);
+            to.style.setProperty('--tab-from-scale', from.offsetWidth / to.offsetWidth);
+        }
+    });
+
     // The entry a link pointed at (#activity-<id>), if it is on the first page
     function highlightEntry() {
         const row = /^#activity-\d+$/.test(location.hash) && document.getElementById(location.hash.slice(1));

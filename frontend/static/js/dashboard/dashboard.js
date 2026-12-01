@@ -2,11 +2,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const toggleBtn = document.getElementById('toggleMetricBtn');
     const metricsCard = document.getElementById('metricsCard');
     const fab = document.getElementById('metricEditFab');
+    const forecastCard = document.getElementById('forecastCard');
 
-    // Pages that extend this template load this script too, but don't have the dashboard's controls
-    if (!toggleBtn || !metricsCard || !fab) {
+    // Pages that extend this template load this script too, but don't have the dashboard
+    if (!forecastCard) {
         return;
     }
+    // Without view_metrics (Faculty) the page has the forecast and the small cards, but no yearly metrics to show or edit
+    const hasMetrics = Boolean(toggleBtn && metricsCard && fab);
 
     const TYPING_PAUSE_MS = 700;    // how long after the last keystroke the save prompt starts
     const LOADING_BAR_MS = 600;     // matches the metric-loading-fill animation in index.css
@@ -24,14 +27,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const discardBtn = document.getElementById('metricDiscardBtn');
     const saveBtn = document.getElementById('metricSaveBtn');
     const savedNotice = document.getElementById('metricSavedNotice');
-    const forecastCard = document.getElementById('forecastCard');
     const metricsPanel = document.getElementById('metricsPanel');
     const metricsTable = document.getElementById('metricsTable');
     const pager = document.getElementById('metricsPager');
     const pagerSummary = document.getElementById('metricsPagerSummary');
     const pagerList = document.getElementById('metricsPagerList');
     const forecastPlaceholder = forecastCard.innerHTML;
-    const tablePlaceholder = metricsTable.innerHTML;
+    const tablePlaceholder = hasMetrics ? metricsTable.innerHTML : '';
 
     // The small cards, filled in from the same response as the forecast
     const smallCards = [
@@ -337,7 +339,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const cards = smallCards.map(function (card) {
                     return page.getElementById(card.id);
                 });
-                if (!table || !forecast || cards.includes(null)) {
+                if ((hasMetrics && !table) || !forecast || cards.includes(null)) {
                     throw new Error('the response has no dashboard data');
                 }
                 return { table: table, forecast: forecast, cards: cards };
@@ -349,7 +351,9 @@ document.addEventListener('DOMContentLoaded', function () {
             <p class="mb-3">The forecast could not be loaded.</p>
             <button type="button" class="btn btn-primary btn-sm" data-retry-dashboard>Try again</button>
         </div>`;
-        metricsTable.innerHTML = '<div class="dashboard-load-error p-4">The yearly metrics could not be loaded.</div>';
+        if (hasMetrics) {
+            metricsTable.innerHTML = '<div class="dashboard-load-error p-4">The yearly metrics could not be loaded.</div>';
+        }
         smallCards.forEach(function (card) {
             card.el.innerHTML = '';
             const message = document.createElement('p');
@@ -361,9 +365,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function loadDashboard() {
         forecastCard.innerHTML = forecastPlaceholder;
-        metricsTable.innerHTML = tablePlaceholder;
-        metricsTable.style.minHeight = '';
-        pager.hidden = true;
+        if (hasMetrics) {
+            metricsTable.innerHTML = tablePlaceholder;
+            metricsTable.style.minHeight = '';
+            pager.hidden = true;
+        }
         forecastCard.setAttribute('aria-busy', 'true');
         smallCards.forEach(function (card) {
             card.el.innerHTML = card.placeholder;
@@ -372,11 +378,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         requestDashboardData()
             .then(function (data) {
-                metricsTable.innerHTML = data.table.innerHTML;
                 forecastCard.innerHTML = data.forecast.innerHTML;
                 smallCards.forEach(function (card, i) {
                     card.el.innerHTML = data.cards[i].innerHTML;
                 });
+                if (!hasMetrics) {
+                    return;
+                }
+                metricsTable.innerHTML = data.table.innerHTML;
                 editableRows = Array.from(metricsTable.querySelectorAll('tr')).filter(function (row) {
                     return row.querySelector('.metric-input');
                 });
@@ -486,6 +495,18 @@ document.addEventListener('DOMContentLoaded', function () {
         saveModal.classList.add('is-pulsing');
     }
 
+    forecastCard.addEventListener('click', function (event) {
+        if (event.target.matches('[data-retry-dashboard]')) {
+            loadDashboard();
+        }
+    });
+
+    // Faculty: nothing to open, edit or page through, so the data is all there is
+    if (!hasMetrics) {
+        loadDashboard();
+        return;
+    }
+
     toggleBtn.addEventListener('click', function () {
         setTableOpen(!tableOpen);
         if (tableOpen || !editing) {
@@ -567,12 +588,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     saveBtn.addEventListener('click', saveChanges);
     discardBtn.addEventListener('click', discardChanges);
-
-    forecastCard.addEventListener('click', function (event) {
-        if (event.target.matches('[data-retry-dashboard]')) {
-            loadDashboard();
-        }
-    });
 
     window.addEventListener('beforeunload', function (event) {
         if (changedRows().length) {

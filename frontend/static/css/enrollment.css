@@ -400,14 +400,15 @@ html {
     visibility: hidden;
     opacity: 0;
     transform: translate(-50%, calc(100% + 40px));
-    transition: transform 0.25s ease-in, opacity 0.2s ease-in, visibility 0s linear 0.25s;
+    transition: transform 0.24s var(--motion-in), opacity 0.2s var(--motion-in), visibility 0s linear 0.24s;
 }
 
+/* rises and settles without overshooting; leaves 20% faster than it came */
 .step-alert.is-open {
     visibility: visible;
     opacity: 1;
     transform: translate(-50%, 0);
-    transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.2s ease-out, visibility 0s;
+    transition: transform 0.3s var(--motion-out), opacity 0.2s var(--motion-out), visibility 0s;
 }
 
 /* tried again without fixing it */

@@ -2,13 +2,14 @@
 #statisticsPage {
     --stat-actual: #436a33;
     --stat-predicted: #669751;
-    --stat-peek: 52px;      /* how much of the table card shows at the bottom of the first screen */
+    --stat-peek: 52px;      /* how much of the first card under the graph shows at the bottom of the first screen */
 }
 
 /* ---------- First screen ----------
    The hero is one screen tall. The areas above and below the graph share the spare height equally,
    which keeps the graph at the center. If the top needs more room, the bottom gets what is left.
-   The table card then slides up into the empty bottom area by --stat-peek, so its top edge shows. */
+   The first card under it (Model checks, or Year by year when there are too few years to score) then slides up
+   into the empty bottom area by --stat-peek, so its top edge shows. */
 #pageContent:has(.stat-hero) {
     padding-top: 0 !important;
 }
@@ -19,6 +20,13 @@
     gap: 10px;
     min-height: 100vh;
     padding-block: 12px;
+}
+
+/* The Statistics / Activity Log tabs (activity-log.css) take the top of the first screen: 36px of tabs and their
+   1rem gap. The hero fits under them, or the first card's edge would sit just below the screen.
+   shortcut: the tabs' height is measured, not computed; change 52px with the tabs' size */
+#pageContent:has(.page-tabs) .stat-hero {
+    min-height: calc(100vh - 52px);
 }
 
 .stat-hero::after {
@@ -35,8 +43,12 @@
     justify-content: flex-end;
 }
 
-#statTableCard {
+.stat-hero + .card {
     margin-top: calc(var(--stat-peek) * -1);
+}
+
+#statChecksCard + #statTableCard {
+    margin-top: 1rem;
 }
 
 /* the side padding stays at the card's usual size, so the graph keeps its full width */
@@ -120,7 +132,7 @@
     background: var(--ix-white);
     border: 1.5px solid var(--ix-border);
     border-radius: 8px;
-    transition: background-color 0.15s, border-color 0.15s;
+    transition: background-color 0.15s, border-color 0.15s, scale 0.16s ease-out;
 }
 
 .stat-step:hover:not(:disabled) {
@@ -312,7 +324,7 @@
     fill: var(--ix-khaki-100);
     stroke: var(--ix-khaki-300);
     stroke-width: 1;
-    transition: transform 0.25s ease;
+    transition: transform 0.25s var(--motion-move);     /* a move from one year to another */
 }
 
 .stat-line {

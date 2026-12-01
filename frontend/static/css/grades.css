@@ -188,7 +188,7 @@ div.mb-4 > h3.fw-bold.mb-1 + p.text-muted {
     white-space: nowrap;
     border-radius: 999px;
     box-shadow: 0 6px 14px rgba(67, 106, 51, 0.25);
-    transition: transform 0.15s, box-shadow 0.2s, background-color 0.2s;
+    transition: transform 0.15s, box-shadow 0.2s, background-color 0.2s, scale 0.16s ease-out;
 }
 
 .card.border-0 .table td .btn.btn-primary:hover {
