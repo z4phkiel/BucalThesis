@@ -5,7 +5,7 @@ PERMISSIONS lists every name and what it allows. A Super Admin always has every 
 The sidebar, the buttons on each page and the server's checks all follow these lists, so nothing else needs editing.
 A misspelled name stops the app at startup with a message saying which one.
 """
-from app.models import ROLES, SUPER_ADMIN
+from backend.models import ROLES, SUPER_ADMIN
 
 
 # ==========================================================

@@ -185,6 +185,7 @@ cython_debug/
 .tests
 activity-log.md
 CLAUDE.md
+animation.md
 
 # Unit tests (run locally)
 tests/

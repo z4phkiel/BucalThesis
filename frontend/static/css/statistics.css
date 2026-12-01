@@ -442,14 +442,25 @@
     --bs-btn-font-size: 0.78rem;
 }
 
-#statTable > thead th {
+#statTable > thead th,
+#statChecks > thead th {
     padding: 8px 14px;
     font-size: 0.68rem;
 }
 
-#statTable > tbody > tr > td {
+#statTable > tbody > tr > td,
+#statChecks > tbody > tr > td {
     padding: 6px 14px;
     font-size: 0.85rem;
+}
+
+#statChecks td:nth-child(-n+3) {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#statChecks td:nth-child(2) {
+    font-weight: 700;
 }
 
 #statTable .badge {

@@ -14,6 +14,10 @@ from flask_wtf.csrf import CSRFProtect
 
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+# The pages and their CSS, JS and images live beside the backend, still served at /static
+FRONTEND_DIR = os.path.join(os.path.dirname(BASE_DIR), 'frontend')
+TEMPLATE_DIR = os.path.join(FRONTEND_DIR, 'templates')
+STATIC_DIR = os.path.join(FRONTEND_DIR, 'static')
 
 # Always the project-root .env, whatever folder the app is started from.
 # override=True: the file on disk wins over stale copies, such as what VS Code put into an older terminal.
@@ -22,7 +26,7 @@ csrf = CSRFProtect()
 db = SQLAlchemy()
 
 def create_app():
-    app = Flask(__name__)
+    app = Flask(__name__, template_folder=TEMPLATE_DIR, static_folder=STATIC_DIR)
     
     # LOCAL CONFIG
     # app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root@localhost/bucal_db'
@@ -57,7 +61,7 @@ def create_app():
     db.init_app(app)
     csrf.init_app(app)
 
-    from app.routes import main_bp, restrict_mobile_access
+    from backend.routes import main_bp, restrict_mobile_access
     app.before_request(restrict_mobile_access)
     app.register_blueprint(main_bp)
 
@@ -74,7 +78,7 @@ def create_app():
     @app.cli.command('make-super-admin')
     @click.argument('username')
     def make_super_admin(username):
-        from app.models import User, SUPER_ADMIN
+        from backend.models import User, SUPER_ADMIN
         user = User.query.filter_by(username=username).first()
         if user is None:
             raise click.ClickException(f'No account is named {username}.')
