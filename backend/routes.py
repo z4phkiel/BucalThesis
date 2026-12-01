@@ -1,11 +1,11 @@
 from flask import Blueprint, render_template, redirect, request, url_for, session, flash, current_app, send_file, jsonify, abort, g
-from app.models import User, Enrollment, YearlyMetric, Grades, CalendarEvent, LinkItem, FileItem, PictureItem, ActivityLog, ROLES, SUPER_ADMIN, utc_now
-from app.permissions import NAV_PAGES, NAV_SECTIONS, NO_PERMISSION_NEEDED, assignable_roles, can, may_open
-from app.forecast import METRIC_FIELDS, forecast_values, prediction_history
+from backend.models import User, Enrollment, YearlyMetric, Grades, CalendarEvent, LinkItem, FileItem, PictureItem, ActivityLog, ROLES, SUPER_ADMIN, utc_now
+from backend.permissions import NAV_PAGES, NAV_SECTIONS, NO_PERMISSION_NEEDED, assignable_roles, can, may_open
+from backend.forecast import METRIC_FIELDS, forecast_values, prediction_history
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import undefer
-from app import db
+from backend import db
 from datetime import date, datetime, timedelta
 import base64
 import hashlib

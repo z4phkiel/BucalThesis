@@ -6,6 +6,7 @@ routes.py passes these in for the dashboard and the statistics page.
 """
 import math
 
+import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
@@ -127,6 +128,10 @@ def _score_backtest(tests):
         'count_only_mape': round(sum(count_only) / len(count_only), 1),
         # Above 0 the model ran high, below 0 low: Ridge pulls a growing or shrinking school toward its past average
         'average_difference': round(sum(test['difference'] for test in tests) / len(tests)),
+        # The same lean as a share of each year's count: relative mean error
+        'rme': round(sum(test['difference'] / test['actual'] * 100 for test in tests) / len(tests), 1),
+        # A typical miss in enrollees, with large misses counting more
+        'rmse': round(math.sqrt(model_error / len(tests)), 1),
         'r2_score': round(1 - model_error / average_error, 2) if average_error else None,
         'tested_years': len(tests),
         'few_tests': len(tests) < FEW_TESTS,
@@ -135,6 +140,27 @@ def _score_backtest(tests):
     }
     scores['best_method'] = METHODS[min(METHODS, key=scores.get)]
     return scores
+
+
+def _fit_checks(train_df):
+    """How well the model fits the years it learned from, and how much its inputs overlap. These are training-year
+    figures, so they look better than the past-prediction scores and don't measure forecast accuracy."""
+    X = train_df[FORECAST_FEATURES]
+    y = train_df['next_enrollee_count']
+    r2 = _new_forecast_model().fit(X, y).score(X, y)
+    n, p = X.shape      # the caller needs MIN_FORECAST_YEARS rows, so n - p - 1 is above 0
+
+    # Each input's VIF, 1 / (1 - R2) of that input predicted from the others, is the diagonal of the inverse correlation matrix
+    try:
+        vif = dict(zip(FORECAST_FEATURES, np.diag(np.linalg.inv(X.corr().to_numpy()))))
+    except np.linalg.LinAlgError:     # one input is an exact mix of the others
+        vif = dict.fromkeys(FORECAST_FEATURES, math.nan)
+    return {
+        'fit_r2': round(r2, 2),
+        'adjusted_r2': round(1 - (1 - r2) * (n - 1) / (n - p - 1), 2),
+        # None when it can't be measured: an input that never changes, or one the others fully explain
+        'vif': {name: round(float(value), 2) if math.isfinite(value) and value > 0 else None for name, value in vif.items()},
+    }
 
 
 def forecast_values(metrics_oldest_first, current_start_year):
@@ -153,8 +179,9 @@ def forecast_values(metrics_oldest_first, current_start_year):
     forecast_inputs = None
     tests = []
     trained_years = 0
-    scores = dict.fromkeys(['mape', 'baseline_mape', 'count_only_mape', 'average_difference', 'r2_score', 'tested_years',
-                            'few_tests', 'range_margin', 'range_covered', 'best_method'])
+    scores = dict.fromkeys(['mape', 'baseline_mape', 'count_only_mape', 'average_difference', 'rme', 'rmse', 'r2_score',
+                            'tested_years', 'few_tests', 'range_margin', 'range_covered', 'best_method',
+                            'fit_r2', 'adjusted_r2', 'vif'])
 
     if metrics_oldest_first:
         df, has_count, is_complete, train_df = _forecast_frame(metrics_oldest_first)
@@ -165,7 +192,7 @@ def forecast_values(metrics_oldest_first, current_start_year):
 
         # The same minimum as the forecast, so both pages report scores under one rule
         if len(train_df) >= MIN_FORECAST_YEARS:
-            scores = _score_backtest(tests)
+            scores = {**_score_backtest(tests), **_fit_checks(train_df)}
 
         if has_count.any():
             anchor = int(df.index[has_count][-1])   # latest recorded enrollment
