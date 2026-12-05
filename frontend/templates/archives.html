@@ -12,7 +12,7 @@
 {% if bytes is none %}—{% elif bytes >= 1048576 %}{{ (bytes / 1048576) | round(1) }} MB{% else %}{{ (bytes / 1024) | round(1) }} KB{% endif %}
 {%- endmacro %}
 
-{# One card per kind of item. The caller fills in the item's own cells; the date, time left and actions are the same
+{# One card per kind of item. The caller fills in the item's own cells; the date and actions are the same
    for all. name is the field the delete popup shows, so it is clear what is about to go. #}
 {% macro section(kind, title, items, columns, name) %}
 <section class="card shadow-sm mb-3" aria-labelledby="{{ kind }}-title">
@@ -24,21 +24,14 @@
                     <tr>
                         {% for column in columns %}<th>{{ column }}</th>{% endfor %}
                         <th>Archived</th>
-                        <th>Time left</th>
                         <th class="text-center">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for item in items %}
-                    {% set days, goes = countdown(item.archived_at) %}
                     <tr>
                         {{ caller(item) }}
                         <td class="text-nowrap">{{ item.archived_at.strftime('%b %d, %Y') }}</td>
-                        <td class="text-nowrap">
-                            {# amber in its last week #}
-                            <span class="archives-left{{ ' is-soon' if days <= 7 }}" title="Deleted for good on {{ goes }}">{{ days }} day{{ '' if days == 1 else 's' }}</span>
-                            <span class="visually-hidden">left, deleted for good on {{ goes }}</span>
-                        </td>
                         <td class="text-center">
                             {% call row_menu(item[name] or 'this item') %}
                             <li>
@@ -58,7 +51,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="{{ columns | length + 3 }}" class="text-center text-muted py-4">No archived {{ title | lower }}.</td>
+                        <td colspan="{{ columns | length + 2 }}" class="text-center text-muted py-4">No archived {{ title | lower }}.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -69,7 +62,7 @@
 {% endmacro %}
 
 <h1 class="h3 mb-1">Archives</h1>
-<p class="archives-intro">Deleted items stay here for {{ archive_days }} days, then are deleted permanently. Restore an item before then to keep it.</p>
+<p class="archives-intro">Deleted items stay here until you restore them or delete them permanently.</p>
 {# Says "Restoring ..." to screen readers while archives.js covers the row #}
 <div id="archivesStatus" class="visually-hidden" role="status"></div>
 

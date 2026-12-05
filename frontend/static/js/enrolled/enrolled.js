@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const sortData = new Map(rows.map(function (row, i) {
         const grade = GRADE_ORDER.indexOf(row.dataset.grade.replace('_', ' '));
         return [row, {
-            name: row.querySelector('.student-name').textContent,
+            name: row.querySelector('.student-name').title,     // the full name, without the No signature badge
             grade: grade < 0 ? null : grade,
             sex: row.dataset.sex || null,
             position: i,
@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function filterRows() {
         const term = search.value.trim().toLowerCase();
         matches = rows.filter(function (row) {
-            const name = row.querySelector('.student-name').textContent.toLowerCase();
+            const name = row.querySelector('.student-name').title.toLowerCase();
             const lrn = row.querySelector('.student-lrn').textContent.toLowerCase();
             return name.includes(term) || lrn.includes(term);
         });

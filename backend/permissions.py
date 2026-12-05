@@ -20,8 +20,9 @@ PERMISSIONS = {
     # Enrollment, Masterlist and grades
     'submit_enrollment': 'Open the Enrollment Form and submit new enrollments',
     'view_masterlist':   'Open the Masterlist (the list of enrolled students)',
-    'view_enrollment':   "Open a student's submitted enrollment form. Needs view_masterlist",
-    'edit_students':     "Edit a student's submitted enrollment form, and move students (with their report cards) to the Archives. Needs view_enrollment",
+    'view_enrollment':   "Open a student's submitted enrollment form, and export every form to Excel. Needs view_masterlist",
+    'edit_students':     "Edit a student's submitted enrollment form, move students (with their report cards) to the Archives, "
+                         'and import students from a spreadsheet, which can overwrite their forms. Needs view_enrollment',
     'view_grades':       "Open a student's grade files and download them. Needs view_masterlist",
     'submit_grades':     'Upload, replace and delete grade files. Needs view_grades',
 
@@ -90,6 +91,7 @@ ENDPOINT_PERMISSIONS = {
     'enrollment': 'submit_enrollment',
     'enrolled': 'view_masterlist', 'grades': 'view_masterlist',
     'student_detail': 'view_enrollment', 'edit_student': 'edit_students', 'archive_student': 'edit_students',
+    'export_students': 'view_enrollment', 'student_template': 'edit_students', 'import_students': 'edit_students',
     'student_grades': 'view_grades', 'view_report_card': 'view_grades', 'download_report_card': 'view_grades',
     'preview_report_card': 'view_grades',
     'upload_report_card': 'submit_grades', 'delete_report_card': 'submit_grades',

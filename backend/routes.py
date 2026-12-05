@@ -2,7 +2,8 @@ from flask import Blueprint, render_template, redirect, request, url_for, sessio
 from backend.models import User, Enrollment, YearlyMetric, Grades, CalendarEvent, LinkItem, FileItem, PictureItem, ActivityLog, ROLES, SUPER_ADMIN, utc_now
 from backend.permissions import NAV_PAGES, NAV_SECTIONS, NO_PERMISSION_NEEDED, assignable_roles, can, may_open
 from backend.forecast import METRIC_FIELDS, forecast_values, prediction_history
-from sqlalchemy import or_, select
+from backend.student_sheet import SheetError, read_sheet, write_sheet
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import undefer
 from backend import db
@@ -765,9 +766,10 @@ def signature_problem(signature):
     return None
 
 
-def validate_enrollment(form, age_on=None):
+def validate_enrollment(form, age_on=None, signature_required=True):
     """Check a submitted enrollment. Returns (values for the Enrollment model, list of errors).
-    The age is worked out for the date age_on, or for today if it isn't given."""
+    The age is worked out for the date age_on, or for today if it isn't given.
+    signature_required is False only for a spreadsheet import, which can't carry a drawn signature."""
     errors = []
     values = {}
     today = school_today()
@@ -901,7 +903,7 @@ def validate_enrollment(form, age_on=None):
     values['distance_learning_modalities'] = ', '.join(modalities)
 
     values['signature_data'] = form.get('signature_data', '')
-    problem = signature_problem(values['signature_data'])
+    problem = signature_problem(values['signature_data']) if signature_required else None
     if problem:
         errors.append(problem)
 
@@ -963,11 +965,14 @@ SCHOOL_YEAR_ROLLOVER_MONTH = 6
 @main_bp.route("/enrolled")
 def enrolled():
     students = active(Enrollment).order_by(Enrollment.id.desc()).all()
+    # Imported students have no signature until someone edits their form. Ids only, so the signatures stay unloaded.
+    unsigned = {student_id for (student_id,) in active(Enrollment).with_entities(Enrollment.id)
+                .filter(or_(Enrollment.signature_data.is_(None), Enrollment.signature_data == ''))}
 
     # Display number of enrollees in terminal for testing
     # print(f"DEBUG: found {len(students)} enrollments")
 
-    return render_template('enrolled.html', students=students)
+    return render_template('enrolled.html', students=students, unsigned=unsigned)
 
 @main_bp.route("/enrolled/<int:student_id>")
 def student_detail(student_id):
@@ -991,6 +996,143 @@ def archive_student(student_id):
         return {'message': message}
     flash(message, 'success')
     return redirect(url_for('main.enrolled'))
+
+
+# MASTERLIST SPREADSHEET
+# The template, the export and the import share one layout (student_sheet.py). An import is checked row by row with
+# the Enrollment Form's rules and saved in one commit, or not at all. Duplicates are asked about first: the browser
+# sends the same file again with on_duplicate, so nothing is kept between the two requests.
+
+XLSX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+SHEET_OPTIONS = {'disabilities': DISABILITY_OPTIONS, 'distance_learning_modalities': MODALITY_OPTIONS}
+IMPORT_ERRORS_SHOWN = 50
+STUDENT_KEY_FIELDS = ('lrn_no', 'last_name', 'first_name', 'middle_name', 'birthdate')
+
+
+def sheet_download(students, name):
+    return send_file(BytesIO(write_sheet(students)), mimetype=XLSX_MIMETYPE, as_attachment=True, download_name=name)
+
+
+@main_bp.route("/enrolled/template")
+def student_template():
+    return sheet_download([], 'masterlist-template.xlsx')
+
+
+@main_bp.route("/enrolled/export")
+def export_students():
+    # Newest first, as on the Masterlist
+    return sheet_download(active(Enrollment).order_by(Enrollment.id.desc()).all(),
+                          f'masterlist-{school_today():%Y-%m-%d}.xlsx')
+
+
+def import_row_values(form):
+    """One spreadsheet row checked like a submitted Enrollment Form, except that the school year and date signed come
+    from the row (blank: the current ones, as the form sets them) and no signature is needed. Returns (values, errors)."""
+    errors = []
+    date_signed = None
+    if form.get('date_signed'):
+        try:
+            date_signed = date.fromisoformat(form['date_signed'])
+        except ValueError:
+            pass
+        if not date_signed or date_signed > school_today():
+            errors.append('Date signed must be a real date (YYYY-MM-DD) that is not in the future.')
+            date_signed = None
+
+    values, form_errors = validate_enrollment(form, age_on=date_signed, signature_required=False)
+    if form.get('school_year'):
+        match = re.fullmatch(r'([0-9]{4})-([0-9]{4})', form['school_year'])
+        if not match or int(match[2]) != int(match[1]) + 1 or int(match[1]) > get_current_start_year():
+            errors.append('School year must look like 2025-2026 and not be a future school year.')
+        values['school_year'] = form['school_year']
+    if date_signed:
+        values['date_signed'] = date_signed
+    del values['signature_data']     # an overwrite keeps the student's signature; a new student has none
+    return values, form_errors + errors
+
+
+def student_keys(lrn, last, first, middle, birthdate):
+    """What makes two records the same student: the same LRN, or the same full name and birthdate. LRN first."""
+    name = tuple(' '.join((part or '').split()).lower() for part in (last, first, middle))
+    return ([('lrn', lrn)] if lrn else []) + [('name', *name, birthdate)]
+
+
+def import_errors(errors, status=400):
+    return {'errors': errors[:IMPORT_ERRORS_SHOWN], 'more': max(0, len(errors) - IMPORT_ERRORS_SHOWN)}, status
+
+
+@main_bp.route("/enrolled/import", methods=['POST'])
+def import_students():
+    upload = request.files.get('file')
+    name, data = (upload.filename or '', upload.read()) if upload else ('', b'')
+    try:
+        rows = read_sheet(name, data, SHEET_OPTIONS)
+    except SheetError as problem:
+        return import_errors([str(problem)])
+
+    errors, checked, seen = [], [], {}
+    for row, form in rows:
+        values, problems = import_row_values(form)
+        errors += [f'Row {row}: {problem}' for problem in problems]
+        keys = student_keys(*(values[field] for field in STUDENT_KEY_FIELDS))
+        twin = next((seen[key] for key in keys if key in seen), None)
+        if twin:
+            errors.append(f'Row {row} is the same student as row {twin}.')
+        for key in keys:
+            seen.setdefault(key, row)
+        checked.append((row, values, keys))
+    if errors:
+        return import_errors(errors)
+
+    # Only active students: an overwrite must never change a student in the Archives
+    existing = {}
+    for student in active(Enrollment):
+        for key in student_keys(*(getattr(student, field) for field in STUDENT_KEY_FIELDS)):
+            existing.setdefault(key, student)
+    matches, claimed = [], {}
+    for row, values, keys in checked:
+        student = next((existing[key] for key in keys if key in existing), None)
+        if student and claimed.setdefault(student.id, row) != row:
+            errors.append(f'Row {row} and row {claimed[student.id]} are both {full_name(student)} on the Masterlist.')
+        matches.append((row, values, student))
+    if errors:
+        return import_errors(errors)
+
+    choice = request.form.get('on_duplicate')
+    duplicates = [{'row': row, 'name': full_name(student)} for row, _, student in matches if student]
+    if duplicates and choice not in ('overwrite', 'skip'):
+        return {'duplicates': duplicates}, 409
+
+    counts = {'added': 0, 'overwritten': 0, 'skipped': 0}
+    try:
+        for row, values, student in matches:
+            if student is None:
+                student = Enrollment(**values)
+                db.session.add(student)
+                log_activity('masterlist', 'POST', f'Added student {full_name(student)}',
+                             log_changes({}, log_snapshot(student, NEW_STUDENT_LOG_FIELDS)))
+                counts['added'] += 1
+            elif choice == 'skip':
+                counts['skipped'] += 1
+            else:
+                fields = {name: ENROLLMENT_LABELS.get(name, name.replace('_', ' ').capitalize()) for name in values}
+                before = log_snapshot(student, fields)
+                for name, value in values.items():
+                    setattr(student, name, value)
+                changes = log_changes(before, log_snapshot(student, fields))
+                if changes:     # re-importing an unchanged export adds nothing to the log
+                    log_activity('masterlist', 'UPDATE', f'Overwrote the enrollment form of {full_name(student)} from an import',
+                                 changes)
+                counts['overwritten'] += 1
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to save the import.")
+        return import_errors(['Could not save the import. Please try again.'], 500)
+
+    message = 'Imported the file: ' + ', '.join(f'{count} {what}' for what, count in counts.items() if count) + '.'
+    flash(message, 'success')
+    return {'message': message}
 
 
 def student_form_data(student):
@@ -1845,12 +1987,6 @@ ARCHIVE_KINDS = {
 }
 
 
-ARCHIVE_DAYS = 30                  # an item is deleted for good this many days after it was moved to the Archives
-PURGE_EVERY_SECONDS = 60 * 60      # how often requests check for items past that (no scheduler runs in this app)
-last_purge = {'at': None}          # time.monotonic() of this process's last check
-purge_lock = threading.Lock()
-
-
 def archived(model):
     """Rows in the Archives, most recently deleted first."""
     return model.query.filter(model.archived_at.isnot(None)).order_by(model.archived_at.desc())
@@ -1870,56 +2006,8 @@ def delete_archived_rows(model, rows):
     return rows.delete()
 
 
-def archive_countdown(archived_at):
-    """(whole days left, the day it goes) for the Archives page. A part day counts as a day, so the last day shows 1."""
-    deadline = archived_at + timedelta(days=ARCHIVE_DAYS)
-    days = max(0, math.ceil((deadline - utc_now()).total_seconds() / 86400))
-    goes = deadline + timedelta(hours=8)    # the school's date
-    return days, f'{goes:%b} {goes.day}, {goes.year}'
-
-
-def purge_expired_archives():
-    """Deletes for good every item that has been in the Archives for ARCHIVE_DAYS, logged like a permanent delete, by
-    "System". Each row is deleted only if it is still archived and expired, so an item restored in the meantime stays,
-    and one another request already deleted isn't logged twice. A failure never breaks the page being opened."""
-    cutoff = utc_now() - timedelta(days=ARCHIVE_DAYS)
-    try:
-        # Usually nothing has expired: one query to the cloud database answers that, instead of one per kind
-        if not db.session.scalar(select(or_(*(select(model.id).where(model.archived_at <= cutoff).exists()
-                                              for model, *_ in ARCHIVE_KINDS.values())))):
-            return
-        for model, label, area, name_column in ARCHIVE_KINDS.values():
-            columns = LOG_FIELDS[model]     # never a report card's file
-            expired = model.query.filter(model.archived_at <= cutoff).with_entities(
-                model.id, *[getattr(model, column) for column in columns]).all()
-            for values in expired:
-                if delete_archived_rows(model, model.query.filter(model.id == values.id, model.archived_at <= cutoff)):
-                    log_activity(area, 'DELETE',
-                                 f'Deleted {archived_item_name(label, values, name_column)} for good after {ARCHIVE_DAYS} days in the Archives',
-                                 log_changes(log_snapshot(values, columns), {}), username='System')
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        current_app.logger.exception('Could not delete the expired Archives items; the next check tries again.')
-
-
-@main_bp.before_request
-def purge_expired_archives_hourly():
-    # One request an hour (per process) does the check, which is a few small queries; the rest skip it at once
-    now = time.monotonic()
-    due = last_purge['at'] is None or now - last_purge['at'] >= PURGE_EVERY_SECONDS
-    if due and purge_lock.acquire(blocking=False):
-        try:
-            last_purge['at'] = now
-            purge_expired_archives()
-        finally:
-            purge_lock.release()
-
-
 @main_bp.route("/archives")
 def archives():
-    purge_expired_archives()    # so nothing past its 30 days is listed, however long since the last hourly check
-
     # Only the columns the page shows: a full report card row carries the file itself
     report_cards = archived(Grades).outerjoin(Enrollment, Grades.student_id == Enrollment.id).with_entities(
         Grades.id, Grades.grade_level, Grades.original_filename, Grades.archived_at,
@@ -1946,8 +2034,6 @@ def archives():
         links=archived(LinkItem).all(),
         files=archived(FileItem).all(),
         pictures=archived(PictureItem).all(),
-        archive_days=ARCHIVE_DAYS,
-        countdown=archive_countdown,
     )
 
 

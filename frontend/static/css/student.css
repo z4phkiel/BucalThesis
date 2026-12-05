@@ -253,3 +253,10 @@
         break-before: page;
     }
 }
+
+/* a student imported from a spreadsheet: no drawn signature until someone edits their form */
+.no-signature-note {
+    font-size: 0.8rem;
+    font-style: italic;
+    color: #9a3412;
+}

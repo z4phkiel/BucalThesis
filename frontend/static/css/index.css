@@ -1485,6 +1485,17 @@ body.is-navigating .sidebar .nav-link.is-navigation-target {
     border-radius: 10px;
 }
 
+/* the Masterlist's small spreadsheet buttons */
+.skel-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.skel-button-sm {
+    height: 31px;
+    border-radius: 8px;
+}
+
 /* ---------- Cards ---------- */
 .skel-card,
 .skel-table-card,

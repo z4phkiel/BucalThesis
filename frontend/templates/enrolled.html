@@ -20,6 +20,24 @@
 
 <div class="d-flex align-items-center justify-content-between mb-3">
     <h3 class="fw-bold mb-0">Enrolled Students</h3>
+    {# The spreadsheet (student_sheet.py): import.js sends the chosen file and asks about students already listed #}
+    {% if can('edit_students') or can('view_enrollment') %}
+    <div class="masterlist-actions">
+        {% if can('edit_students') %}
+        <a class="btn btn-sm btn-success" href="{{ url_for('main.student_template') }}" download
+           title="The blank spreadsheet to fill in, one student per row">Blank template</a>
+        <form id="importForm" action="{{ url_for('main.import_students') }}" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="file" id="importFile" name="file" accept=".xlsx,.csv" hidden>
+            <button type="button" id="importButton" class="btn btn-sm btn-primary">Import</button>
+        </form>
+        {% endif %}
+        {% if can('view_enrollment') %}
+        <a class="btn btn-sm btn-success" href="{{ url_for('main.export_students') }}" download
+           title="Every student's enrollment form, as an Excel file">Export</a>
+        {% endif %}
+    </div>
+    {% endif %}
 </div>
 
 {% call activity_tabs('masterlist', 'Students') %}
@@ -58,7 +76,10 @@
             {% set full_name = student.last_name ~ ', ' ~ [student.first_name, student.middle_name, student.extension_name] | select | join(' ') %}
             <tr class="student-row" data-grade="{{ student.grade_level or '' }}" data-sex="{{ student.sex or '' }}">
                 <td>{{ loop.index }}</td>
-                <td class="student-name" title="{{ full_name }}">{{ full_name }}</td>
+                {# The badge comes first so a long name's dots never hide it; enrolled.js reads the name from the title #}
+                <td class="student-name" title="{{ full_name }}">
+                    {%- if student.id in unsigned %}<span class="no-signature-badge" title="Imported without a signature. Edit the enrollment form to add one.">No signature</span> {% endif -%}
+                    {{ full_name }}</td>
                 <td class="student-lrn">{{ student.lrn_no or '—' }}</td>
                 <td>{{ student.grade_level.replace('_', ' ') if student.grade_level else '—' }}</td>
                 <td>{{ student.sex | capitalize if student.sex else '—' }}</td>
@@ -111,9 +132,28 @@
     <span id="studentPagerSummary" class="table-pager-summary" aria-live="polite"></span>
 </nav>
 {% endcall %}
+
+{% if can('edit_students') %}
+{# Filled by import.js: the students already on the Masterlist (Overwrite / Skip / Cancel), or why the file was refused #}
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importTitle" aria-describedby="importNote" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content import-window">
+            <h2 class="import-title" id="importTitle"></h2>
+            <p class="import-note" id="importNote"></p>
+            <ul class="import-list" id="importList"></ul>
+            <div class="import-acts">
+                <button type="button" class="confirm-toast-btn" id="importClose" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="confirm-toast-btn" data-import-choice="skip">Skip</button>
+                <button type="button" class="confirm-toast-btn is-danger" data-import-choice="overwrite">Overwrite</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/enrolled/enrolled.js') }}"></script>
+{% if can('edit_students') %}<script src="{{ url_for('static', filename='js/enrolled/import.js') }}"></script>{% endif %}
 {% endblock %}

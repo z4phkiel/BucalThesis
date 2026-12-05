@@ -67,7 +67,7 @@
 {# A table's Actions column: the three dots, centered (row_menu.html), as on the Masterlist #}
 {% set row_menu_column = {'label': 'Actions', 'width': 'auto', 'align': 'center', 'bars': ['16px']} %}
 
-{# Archives: one card per kind of item; each table ends with the same Archived, Time left and Actions columns #}
+{# Archives: one card per kind of item; each table ends with the same Archived and Actions columns #}
 {% macro archive_section(title, columns) %}
 <div class="skel-card skel-card-linkage">
     <div class="skel-card-body">
@@ -75,7 +75,6 @@
         <div class="skel-table-frame">
             {{ table(columns + [
                 {'label': 'Archived', 'width': '19%', 'bars': ['62%', '54%']},
-                {'label': 'Time left', 'width': '17%', 'bars': ['58px', '52px']},
                 row_menu_column,
             ], 2, 'skel-table-tight skel-table-striped') }}
         </div>
@@ -141,6 +140,14 @@
     <span class="visually-hidden">Loading the masterlist</span>
     <div class="skel-head skel-head-slim">
         <div class="skel-title skel-title-list">Enrolled Students</div>
+        {# The spreadsheet buttons, with the same permissions as enrolled.html #}
+        <div class="skel-actions">
+            {% if can('edit_students') %}
+            <span class="skel skel-button skel-button-sm" style="width: 118px"></span>
+            <span class="skel skel-button skel-button-sm" style="width: 64px"></span>
+            {% endif %}
+            {% if can('view_enrollment') %}<span class="skel skel-button skel-button-sm" style="width: 62px"></span>{% endif %}
+        </div>
     </div>
     {{ page_tabs('Students') }}
     {{ search_card('Search Students', 'skel-card-slim') }}
@@ -268,7 +275,7 @@
 <template data-skeleton-path="{{ url_for('main.archives') }}">
     <span class="visually-hidden">Loading the archives</span>
     <div class="skel-title skel-title-list">Archives</div>
-    <p class="skel-intro">Deleted items stay here for 30 days, then are deleted permanently. Restore an item before then to keep it.</p>
+    <p class="skel-intro">Deleted items stay here until you restore them or delete them permanently.</p>
     {% set file_columns = [
         {'label': 'Title', 'width': '18%', 'bars': ['64%', '78%']},
         {'label': 'File', 'width': '14%', 'bars': ['72%', '58%']},
