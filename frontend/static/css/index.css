@@ -2463,7 +2463,8 @@ div.dash-item:hover {
     margin-bottom: 1rem;
 }
 
-.delete-head > h2 {
+.delete-head > h2,
+.delete-head > .card-title {
     margin-bottom: 0;
 }
 
@@ -2594,4 +2595,65 @@ div.dash-item:hover {
 .select-all:focus {
     border-color: var(--ix-khaki-500);
     box-shadow: 0 0 0 4px rgba(93, 134, 75, 0.25);
+}
+
+/* ==========================================================
+   Spreadsheets (sheet.py): the template, import and export buttons beside a title, and the import window
+   (import_modal.html, import.js), built like the log out window above. The Masterlist and the Dashboard use them.
+   ========================================================== */
+.sheet-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sheet-actions form {
+    margin: 0;
+}
+
+#importModal .modal-content {
+    padding: 26px 28px 22px;
+    color: var(--ix-text);
+    background: var(--ix-white);
+    border: 0;
+    border-top: 6px solid var(--ix-khaki-500);
+    border-radius: 18px;
+    box-shadow: 0 30px 60px -15px rgba(30, 48, 22, 0.55);
+}
+
+/* the popups' green backdrop; Bootstrap adds it at the end of <body>, away from this window */
+body:has(#importModal) > .modal-backdrop {
+    --bs-backdrop-bg: var(--ix-green-900);
+    --bs-backdrop-opacity: 0.55;
+}
+
+.import-title {
+    margin: 0 0 6px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--ix-green-700);
+}
+
+.import-note {
+    margin: 0 0 14px;
+    font-size: 0.88rem;
+    color: var(--ix-muted);
+}
+
+/* a long file's rows scroll inside the window */
+.import-list {
+    max-height: 220px;
+    margin: 0 0 18px;
+    padding: 8px 12px 8px 30px;
+    overflow-y: auto;
+    font-size: 0.85rem;
+    background: var(--ix-khaki-100);
+    border: 1px solid var(--ix-border);
+    border-radius: 10px;
+}
+
+.import-acts {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
 }

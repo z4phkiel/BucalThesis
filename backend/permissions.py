@@ -88,6 +88,8 @@ ROLE_PERMISSIONS = {
 ENDPOINT_PERMISSIONS = {
     'index': 'view_dashboard', 'dashboard_data': 'view_dashboard',
     'statistics': 'view_metrics', 'update_metric': 'edit_metrics', 'mark_abnormal_year': 'edit_metrics',
+    'archive_metrics': 'edit_metrics', 'metric_template': 'edit_metrics', 'import_metrics': 'edit_metrics',
+    'export_metrics': 'view_metrics',
     'enrollment': 'submit_enrollment',
     'enrolled': 'view_masterlist', 'grades': 'view_masterlist',
     'student_detail': 'view_enrollment', 'edit_student': 'edit_students', 'archive_student': 'edit_students',

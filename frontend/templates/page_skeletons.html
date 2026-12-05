@@ -304,6 +304,12 @@
     ]) }}
     {{ archive_section('Files', file_columns) }}
     {{ archive_section('Pictures', file_columns) }}
+    {{ archive_section('Yearly Metrics', [
+        {'label': 'School Year', 'width': '16%', 'bars': ['64%', '70%']},
+        {'label': 'Enrollees', 'width': '12%', 'bars': ['52%', '45%']},
+        {'label': 'Retention', 'width': '12%', 'bars': ['52%', '45%']},
+        {'label': 'Survival', 'width': '12%', 'bars': ['52%', '45%']},
+    ]) }}
 </template>
 
 {# A student's grade files (student_grades.html), at any /grades/<id> address; the sidebar keeps Masterlist marked.

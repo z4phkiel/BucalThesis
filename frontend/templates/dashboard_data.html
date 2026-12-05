@@ -1,16 +1,17 @@
 {# The dashboard's data, requested by dashboard.js after the page appears. The script copies each part into the matching element on the page.
    Without view_metrics (Faculty) there is no table, and the forecast is the predicted and actual count alone. #}
 {% from 'dashboard_placeholders.html' import metrics_table_head %}
+{% from 'delete_mode.html' import tick %}
 
 {% if can('view_metrics') %}
 <div id="metricsTable">
     <table class="table table-striped table-hover align-middle">
-        {{ metrics_table_head() }}
+        {{ metrics_table_head(can('edit_metrics')) }}
         <tbody>
             {% for m in metrics %}
             <tr data-metric-id="{{ m.id }}" data-update-url="{{ url_for('main.update_metric', metric_id=m.id) }}" data-school-year="{{ m.school_year }}">
                 <td>
-                    <strong>{{ m.school_year }}</strong>
+                    {% if can('edit_metrics') %}{{ tick('metricsDelete', m.id, 'S.Y. ' ~ m.school_year, 'year') }}{% endif %}<strong>{{ m.school_year }}</strong>
                 </td>
 
                 {% for field in ['enrollee_count', 'promotion_rate', 'cohort_survival_rate',

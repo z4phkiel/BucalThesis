@@ -2,7 +2,8 @@ from flask import Blueprint, render_template, redirect, request, url_for, sessio
 from backend.models import User, Enrollment, YearlyMetric, Grades, CalendarEvent, LinkItem, FileItem, PictureItem, ActivityLog, ROLES, SUPER_ADMIN, utc_now
 from backend.permissions import NAV_PAGES, NAV_SECTIONS, NO_PERMISSION_NEEDED, assignable_roles, can, may_open
 from backend.forecast import METRIC_FIELDS, forecast_values, prediction_history
-from backend.student_sheet import SheetError, read_sheet, write_sheet
+from backend.sheet import Sheet, SheetError
+from backend.student_sheet import read_sheet, write_sheet
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import undefer
@@ -88,6 +89,7 @@ LOG_FIELDS = {
     LinkItem: {'title': 'Title', 'url': 'Link'},
     FileItem: {'title': 'Title', 'filename': 'File', 'size': 'Size'},
     PictureItem: {'title': 'Title', 'filename': 'File', 'size': 'Size'},
+    YearlyMetric: {'school_year': 'School year', **{field: field.replace('_', ' ').capitalize() for field in METRIC_FIELDS}},
 }
 
 
@@ -114,6 +116,8 @@ def log_value(column, value):
         return f'{value / 1048576:.1f} MB' if value >= 1048576 else f'{value / 1024:.1f} KB'
     if isinstance(value, date):
         return f'{value:%b} {value.day}, {value.year}'
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)      # a yearly metric's 90.0 reads 90, as the Dashboard shows it
     text = ' '.join(str(value).split())
     if column == 'grade_level':
         text = text.replace('_', ' ')
@@ -487,7 +491,7 @@ def _parse_metric_payload(data):
 
 @main_bp.route("/metrics/<int:metric_id>/update", methods=['POST'])
 def update_metric(metric_id):
-    metric = YearlyMetric.query.get_or_404(metric_id)
+    metric = active(YearlyMetric).filter_by(id=metric_id).first_or_404()
 
     values, error = _parse_metric_payload(request.get_json(silent=True) or {})
     if error:
@@ -508,6 +512,165 @@ def update_metric(metric_id):
             log_activity('metrics', 'UPDATE', f'Edited the yearly metrics of S.Y. {metric.school_year}', changes)
     db.session.commit()
     return {'success': True}
+
+
+@main_bp.route("/metrics/archive", methods=['POST'])
+def archive_metrics():
+    """Move the ticked years to the Archives (the Dashboard's delete mode): they leave the table, the forecast and the
+    statistics until restored. Years already archived (e.g. from another tab) are skipped."""
+    ids = ticked_ids()
+    if not ids:
+        abort(400)
+    years = active(YearlyMetric).filter(YearlyMetric.id.in_(ids)).order_by(YearlyMetric.id).all()
+    if not years:
+        abort(404)
+    for metric in years:
+        metric.archived_at = utc_now()
+        log_activity('metrics', 'DELETE', f'Moved S.Y. {metric.school_year} to the Archives',
+                     log_changes({'School year': metric.school_year, **metric_snapshot(metric)}, {}))
+    db.session.commit()
+    message = (f'Moved S.Y. {years[0].school_year} to the Archives.' if len(years) == 1
+               else f'Moved {len(years)} years to the Archives.')
+    # dashboard.js reloads the table and the forecast, so the panel stays open
+    return {'message': message, 'ids': [metric.id for metric in years]}
+
+
+# YEARLY METRICS SPREADSHEET
+# Like the Masterlist's: a template, an export of the years in the table, and an import checked with the Dashboard's
+# own rules (_parse_metric_payload), saved in one commit or not at all. Duplicates are asked about first: the browser
+# sends the same file again with on_duplicate. The reply is JSON only: dashboard.js reloads the table and forecast.
+
+METRIC_SHEET = Sheet('Yearly Metrics', 'years', {
+    'school_year': 'School year',
+    'enrollee_count': 'Enrollees',
+    'promotion_rate': 'Promotion rate (%)',
+    'cohort_survival_rate': 'Cohort survival rate (%)',
+    'completion_rate': 'Completion rate (%)',
+    'transition_rate': 'Transition rate (%)',
+    'dropout_rate': 'Dropout rate (%)',
+    'graduation_rate': 'Graduation rate (%)',
+    'retention_rate': 'Retention rate (%)',
+    'abnormal_reason': 'Abnormal year reason',
+}, text=('school_year',))
+
+
+@main_bp.route("/metrics/template")
+def metric_template():
+    return sheet_download(METRIC_SHEET.write([]), 'yearly-metrics-template.xlsx')
+
+
+@main_bp.route("/metrics/export")
+def export_metrics():
+    # Oldest first, the usual order for yearly figures; years in the Archives are left out
+    years = active(YearlyMetric).order_by(YearlyMetric.school_year.asc()).all()
+    return sheet_download(METRIC_SHEET.write(years), f'yearly-metrics-{school_today():%Y-%m-%d}.xlsx')
+
+
+def metric_row_values(form):
+    """One spreadsheet row checked like the Dashboard's editing, with its school year and abnormal-year reason.
+    Returns (values for YearlyMetric, errors)."""
+    errors = []
+    school_year = form.get('school_year', '').replace(' ', '')
+    if not school_year:
+        errors.append('School year is required.')
+    else:
+        match = re.fullmatch(r'([0-9]{4})-([0-9]{4})', school_year)
+        if not match or int(match[2]) != int(match[1]) + 1 or int(match[1]) > get_current_start_year():
+            errors.append('School year must look like 2025-2026 and not be a future school year.')
+
+    payload, not_numbers = {}, []
+    for field in METRIC_FIELDS:
+        try:
+            payload[field] = float(form[field]) if form.get(field) else None
+        except ValueError:
+            not_numbers.append(f"{field.replace('_', ' ').capitalize()} must be a number.")
+    values = {}
+    if not_numbers:
+        errors += not_numbers
+    else:
+        values, error = _parse_metric_payload(payload)
+        if error:
+            errors.append(error)
+
+    reason = ' '.join(form.get('abnormal_reason', '').split())
+    if len(reason) > MAX_REASON_LENGTH:
+        errors.append(f'The reason must be {MAX_REASON_LENGTH} characters or fewer.')
+    return {'school_year': school_year, **(values or {}), 'abnormal_reason': reason or None}, errors
+
+
+def metric_log_values(metric):
+    """{label: value} of a year's figures and reason, for an import's log entry."""
+    return {**metric_snapshot(metric), 'Abnormal reason': metric.abnormal_reason or ''}
+
+
+@main_bp.route("/metrics/import", methods=['POST'])
+def import_metrics():
+    upload = request.files.get('file')
+    name, data = (upload.filename or '', upload.read()) if upload else ('', b'')
+    try:
+        rows = METRIC_SHEET.read(name, data)
+    except SheetError as problem:
+        return import_errors([str(problem)])
+
+    errors, checked, seen = [], [], {}
+    for row, form in rows:
+        values, problems = metric_row_values(form)
+        errors += [f'Row {row}: {problem}' for problem in problems]
+        year = values['school_year']
+        if year in seen:
+            errors.append(f'Row {row} is the same year as row {seen[year]}.')
+        elif year:
+            seen[year] = row
+        checked.append((row, values))
+
+    # A year in the table twice (older data) is matched by its newest row, the one the forecast uses
+    existing, in_archives = {}, set()
+    for metric in YearlyMetric.query.order_by(YearlyMetric.id):
+        label = metric.school_year.replace(' ', '')
+        if metric.archived_at:
+            in_archives.add(label)
+        else:
+            existing[label] = metric
+    # Imported again, an archived year would be in the table twice once it is restored
+    errors += [f"Row {row}: S.Y. {values['school_year']} is in the Archives. Restore it or delete it permanently "
+               'there, then import again.'
+               for row, values in checked if values['school_year'] in in_archives - existing.keys()]
+    if errors:
+        return import_errors(errors)
+
+    choice = request.form.get('on_duplicate')
+    duplicates = [{'row': row, 'name': f"S.Y. {values['school_year']}"} for row, values in checked
+                  if values['school_year'] in existing]
+    if duplicates and choice not in ('overwrite', 'skip'):
+        return {'duplicates': duplicates}, 409
+
+    counts = {'added': 0, 'overwritten': 0, 'skipped': 0}
+    try:
+        for row, values in checked:
+            metric = existing.get(values['school_year'])
+            if metric is None:
+                metric = YearlyMetric(**values)
+                db.session.add(metric)
+                log_activity('metrics', 'POST', f'Added S.Y. {metric.school_year} from an import',
+                             log_changes({}, metric_log_values(metric)))
+                counts['added'] += 1
+            elif choice == 'skip':
+                counts['skipped'] += 1
+            else:
+                before = metric_log_values(metric)
+                for field, value in values.items():
+                    setattr(metric, field, value)
+                changes = log_changes(before, metric_log_values(metric))
+                if changes:     # re-importing an unchanged export adds nothing to the log
+                    log_activity('metrics', 'UPDATE', f'Overwrote the yearly metrics of S.Y. {metric.school_year} from an import',
+                                 changes)
+                counts['overwritten'] += 1
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to save the yearly metrics import.")
+        return import_errors(['Could not save the import. Please try again.'], 500)
+    return {'message': import_message(counts)}
 
 
 def plain_number(value):
@@ -572,7 +735,7 @@ def index():
 @main_bp.route("/dashboard/data")
 def dashboard_data():
     ensure_current_school_year_metric()
-    all_metrics_asc = YearlyMetric.query.order_by(YearlyMetric.school_year.asc()).all()
+    all_metrics_asc = active(YearlyMetric).order_by(YearlyMetric.school_year.asc()).all()
     # The table of yearly metrics only goes to a role that may see it; Faculty get the forecast's two counts alone
     metrics = all_metrics_asc[::-1] if can(session.get('role'), 'view_metrics') else []
 
@@ -603,7 +766,7 @@ def dashboard_data():
 
 @main_bp.route("/statistics")
 def statistics():
-    metrics = YearlyMetric.query.order_by(YearlyMetric.school_year.asc()).all()
+    metrics = active(YearlyMetric).order_by(YearlyMetric.school_year.asc()).all()
     history = prediction_history(metrics, get_current_start_year())
     record_forecast(history)    # this page shows the forecast too
     return render_template('statistics.html', **history)
@@ -613,9 +776,7 @@ def statistics():
 def mark_abnormal_year():
     """The statistics page's form: a reason marks the year abnormal, which leaves it out of the forecast's
     training and scoring; a blank reason makes it a normal year again."""
-    metric = db.session.get(YearlyMetric, request.form.get('metric_id', type=int) or 0)
-    if metric is None:
-        abort(404)
+    metric = active(YearlyMetric).filter_by(id=request.form.get('metric_id', type=int) or 0).first_or_404()
 
     reason = ' '.join(request.form.get('reason', '').split())
     if len(reason) > MAX_REASON_LENGTH:
@@ -1025,19 +1186,19 @@ IMPORT_ERRORS_SHOWN = 50
 STUDENT_KEY_FIELDS = ('lrn_no', 'last_name', 'first_name', 'middle_name', 'birthdate')
 
 
-def sheet_download(students, name):
-    return send_file(BytesIO(write_sheet(students)), mimetype=XLSX_MIMETYPE, as_attachment=True, download_name=name)
+def sheet_download(data, name):
+    return send_file(BytesIO(data), mimetype=XLSX_MIMETYPE, as_attachment=True, download_name=name)
 
 
 @main_bp.route("/enrolled/template")
 def student_template():
-    return sheet_download([], 'masterlist-template.xlsx')
+    return sheet_download(write_sheet([]), 'masterlist-template.xlsx')
 
 
 @main_bp.route("/enrolled/export")
 def export_students():
     # Newest first, as on the Masterlist
-    return sheet_download(active(Enrollment).order_by(Enrollment.id.desc()).all(),
+    return sheet_download(write_sheet(active(Enrollment).order_by(Enrollment.id.desc()).all()),
                           f'masterlist-{school_today():%Y-%m-%d}.xlsx')
 
 
@@ -1075,6 +1236,11 @@ def student_keys(lrn, last, first, middle, birthdate):
 
 def import_errors(errors, status=400):
     return {'errors': errors[:IMPORT_ERRORS_SHOWN], 'more': max(0, len(errors) - IMPORT_ERRORS_SHOWN)}, status
+
+
+def import_message(counts):
+    """e.g. Imported the file: 35 added, 5 overwritten."""
+    return 'Imported the file: ' + ', '.join(f'{count} {what}' for what, count in counts.items() if count) + '.'
 
 
 @main_bp.route("/enrolled/import", methods=['POST'])
@@ -1146,7 +1312,7 @@ def import_students():
         current_app.logger.exception("Failed to save the import.")
         return import_errors(['Could not save the import. Please try again.'], 500)
 
-    message = 'Imported the file: ' + ', '.join(f'{count} {what}' for what, count in counts.items() if count) + '.'
+    message = import_message(counts)
     flash(message, 'success')
     return {'message': message}
 
@@ -2007,6 +2173,7 @@ ARCHIVE_KINDS = {
     'links': (LinkItem, 'Link', 'linkage', 'title'),
     'files': (FileItem, 'File', 'linkage', 'title'),
     'pictures': (PictureItem, 'Picture', 'linkage', 'title'),
+    'metrics': (YearlyMetric, 'Yearly metric', 'metrics', 'school_year'),
 }
 
 
@@ -2057,6 +2224,7 @@ def archives():
         links=archived(LinkItem).all(),
         files=archived(FileItem).all(),
         pictures=archived(PictureItem).all(),
+        metrics=archived(YearlyMetric).all(),
     )
 
 

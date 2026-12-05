@@ -64,10 +64,12 @@
 {{ list_placeholder('square') }}
 {% endmacro %}
 
-{% macro metrics_table_head() %}
+{# select_all: delete mode's box for the years on the page shown (delete_mode.html) #}
+{% macro metrics_table_head(select_all=False) %}
+{% from 'delete_mode.html' import tick_all %}
 <thead class="table-dark">
     <tr>
-        <th>School Year</th>
+        <th>{% if select_all %}{{ tick_all('year') }}{% endif %}School Year</th>
         <th>Enrollees</th>
         <th>Promotion</th>
         <th>Survival</th>

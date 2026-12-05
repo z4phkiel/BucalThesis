@@ -290,17 +290,6 @@ th[aria-sort="descending"] .sort-up {
     background: var(--en-khaki-100);
 }
 
-/* ---------- Spreadsheet buttons beside the title (template, import, export) ---------- */
-.masterlist-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-#importForm {
-    margin: 0;
-}
-
 /* ---------- "No signature": a student imported from a spreadsheet, until someone edits and signs their form ---------- */
 .no-signature-badge {
     display: inline-block;
@@ -314,54 +303,6 @@ th[aria-sort="descending"] .sort-up {
     background: #fff7ed;
     border: 1px solid #fed7aa;
     border-radius: 999px;
-}
-
-/* ---------- Import window (import.js): built like the log out window in index.css ---------- */
-#importModal .modal-content {
-    padding: 26px 28px 22px;
-    color: var(--ix-text);
-    background: var(--ix-white);
-    border: 0;
-    border-top: 6px solid var(--ix-khaki-500);
-    border-radius: 18px;
-    box-shadow: 0 30px 60px -15px rgba(30, 48, 22, 0.55);
-}
-
-/* the popups' green backdrop; Bootstrap adds it at the end of <body>, away from this window */
-body:has(#importModal) > .modal-backdrop {
-    --bs-backdrop-bg: var(--ix-green-900);
-    --bs-backdrop-opacity: 0.55;
-}
-
-.import-title {
-    margin: 0 0 6px;
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: var(--ix-green-700);
-}
-
-.import-note {
-    margin: 0 0 14px;
-    font-size: 0.88rem;
-    color: var(--ix-muted);
-}
-
-/* a long file's rows scroll inside the window */
-.import-list {
-    max-height: 220px;
-    margin: 0 0 18px;
-    padding: 8px 12px 8px 30px;
-    overflow-y: auto;
-    font-size: 0.85rem;
-    background: var(--en-khaki-100);
-    border: 1px solid var(--en-border);
-    border-radius: 10px;
-}
-
-.import-acts {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
 }
 
 /* ---------- Small screens ---------- */

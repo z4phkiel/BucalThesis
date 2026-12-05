@@ -114,6 +114,16 @@
 <td class="text-nowrap">{{ size(p.size) }}</td>
 {% endcall %}
 
+{% macro figure(value, unit='') -%}
+{{ ((value | int) if value == value | int else value) ~ unit if value is not none else '—' }}
+{%- endmacro %}
+{% call(m, box) section('metrics', 'Yearly Metrics', metrics, ['School Year', 'Enrollees', 'Retention', 'Survival'], 'school_year', 'year') %}
+<td>{{ box }}{{ m.school_year }}</td>
+<td>{{ figure(m.enrollee_count) }}</td>
+<td>{{ figure(m.retention_rate, '%') }}</td>
+<td>{{ figure(m.cohort_survival_rate, '%') }}</td>
+{% endcall %}
+
 <!-- Permanent delete: one shared popup, filled in by archives.js with the row that was clicked. Delete permanently
      waits for "I understand" to be ticked; the server checks it again. -->
 <div class="modal fade" id="deleteForeverModal" tabindex="-1" aria-labelledby="deleteForeverTitle"

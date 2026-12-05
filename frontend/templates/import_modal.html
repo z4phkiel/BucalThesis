@@ -1,0 +1,16 @@
+{# The import window, filled by import.js: the records already there (Overwrite / Skip / Cancel), or why the file was
+   refused. Included once by a page with an import form (the Masterlist, the Dashboard). #}
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importTitle" aria-describedby="importNote" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content import-window">
+            <h2 class="import-title" id="importTitle"></h2>
+            <p class="import-note" id="importNote"></p>
+            <ul class="import-list" id="importList"></ul>
+            <div class="import-acts">
+                <button type="button" class="confirm-toast-btn" id="importClose" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="confirm-toast-btn" data-import-choice="skip">Skip</button>
+                <button type="button" class="confirm-toast-btn is-danger" data-import-choice="overwrite">Overwrite</button>
+            </div>
+        </div>
+    </div>
+</div>

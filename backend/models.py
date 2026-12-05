@@ -129,6 +129,7 @@ class YearlyMetric(db.Model):
     retention_rate = db.Column(db.Float)
     enrollee_count = db.Column(db.Integer)
     abnormal_reason = db.Column(db.String(255))     # why the forecast should leave this year out (e.g. a pandemic); blank for a normal year
+    archived_at = db.Column(db.DateTime, nullable=True)     # NULL = active; set when moved to the Archives, which takes it out of the table and the forecast
 
     def __repr__(self):
         return f'<YearlyMetric {self.school_year}>'

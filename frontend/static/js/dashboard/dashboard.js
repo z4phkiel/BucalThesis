@@ -34,6 +34,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const pagerList = document.getElementById('metricsPagerList');
     const forecastPlaceholder = forecastCard.innerHTML;
     const tablePlaceholder = hasMetrics ? metricsTable.innerHTML : '';
+    // Delete mode (delete-mode.js) and the spreadsheet import (import.js), for roles that may edit the metrics
+    const deleteHolder = hasMetrics ? metricsCard.querySelector('[data-delete-mode]') : null;
+    const importForm = hasMetrics ? metricsCard.querySelector('form[data-import]') : null;
 
     // The small cards, filled in from the same response as the forecast
     const smallCards = [
@@ -54,10 +57,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let loadingTimer = null;
     let savedTimer = null;
     let latestForecastRequest = 0;
+    let deleting = false;       // delete mode is on: the pencil hides, so ticked rows and typed edits never mix
 
     // The pencil belongs to the table, so it only shows while the table is open and has something to edit
     function updateFab() {
-        fab.hidden = !(tableOpen && editableRows.length);
+        fab.hidden = !(tableOpen && editableRows.length) || deleting;
     }
 
     // The table drops down when opened and folds back up when closed
@@ -254,6 +258,13 @@ document.addEventListener('DOMContentLoaded', function () {
         editableRows.forEach(function (row) {
             setRowMode(row, on ? 'edit' : 'display');
         });
+        // Both reload the table, which would drop edits not saved yet
+        if (deleteHolder) {
+            deleteHolder.querySelector('[data-delete-toggle]').disabled = on;
+        }
+        if (importForm) {
+            importForm.querySelector('[data-import-button]').disabled = on;
+        }
     }
 
     function setSaving(saving) {
@@ -588,6 +599,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
     saveBtn.addEventListener('click', saveChanges);
     discardBtn.addEventListener('click', discardChanges);
+
+    // Years moved to the Archives or imported change the table and the forecast: both load again, the panel stays open
+    if (deleteHolder) {
+        deleteHolder.addEventListener('deletemodechange', function (event) {
+            deleting = event.detail.on;
+            updateFab();
+        });
+        deleteHolder.addEventListener('rowsarchived', loadDashboard);
+    }
+    if (importForm) {
+        importForm.addEventListener('imported', function (event) {
+            loadDashboard();
+            confirmToast.done(event.detail.message);
+        });
+    }
 
     window.addEventListener('beforeunload', function (event) {
         if (changedRows().length) {

@@ -8,6 +8,7 @@
 //   form[data-delete-form="archive" | "restore"]  the form the rows' checkboxes belong to (their form attribute)
 //   input.select-all, input.row-select           in a table's first header cell and in each row's first cell; a row's
 //                                               data-noun names its kind, so Linkage/Files reads "2 links and 1 file"
+// The holder also gets a "deletemodechange" event (detail.on) each time the trashcan is pressed (dashboard.js).
 // A form with data-fetch (the Masterlist) is sent without leaving the page. The holder then gets a "rowsarchived"
 // event with the ids the server moved, and the page removes those rows itself, keeping its search and page.
 document.addEventListener('DOMContentLoaded', function () {
@@ -24,7 +25,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const bar = holder.querySelector('[data-delete-bar]');
         const count = holder.querySelector('[data-delete-count]');
         const actions = holder.querySelectorAll('[data-delete-action]');
-        const selectAlls = holder.querySelectorAll('.select-all');
         let sending = false;        // a Restore on its way: the page is about to change
 
         function boxes(within) {
@@ -67,7 +67,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 action.dataset.ids = list.map(function (box) { return box.value; }).join(',');
                 action.dataset.name = list.length === 1 ? list[0].dataset.name : counted + ': ' + names(list);
             });
-            selectAlls.forEach(function (selectAll) {
+            // Looked up each time: the Dashboard's table arrives after the page
+            holder.querySelectorAll('.select-all').forEach(function (selectAll) {
                 const visible = shown(selectAll);
                 const on = visible.filter(function (box) { return box.checked; }).length;
                 selectAll.checked = visible.length > 0 && on === visible.length;
@@ -83,6 +84,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 boxes().forEach(function (box) { box.checked = false; });
             }
             update();
+            holder.dispatchEvent(new CustomEvent('deletemodechange', { detail: { on: on } }));
         }
 
         function send(form) {

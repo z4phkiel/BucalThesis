@@ -99,7 +99,7 @@ NEW_COLUMNS = {
     'picture_item': ARCHIVED_AT,
     'activity_log': {'details': 'JSON NULL'},
     'user': {'activity_seen': 'JSON NULL', 'full_name': 'VARCHAR(100) NULL'},
-    'yearly_metric': {'abnormal_reason': 'VARCHAR(255) NULL'},
+    'yearly_metric': {'abnormal_reason': 'VARCHAR(255) NULL', **ARCHIVED_AT},
 }
 
 
