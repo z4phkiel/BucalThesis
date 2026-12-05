@@ -29,19 +29,32 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ---------- Delete permanently ----------
-    // One shared popup, filled with the row whose button was clicked. Its button waits for "I understand".
+    // One shared popup, filled from the delete mode bar whose button was clicked: delete-mode.js keeps the ticked
+    // rows' ids and names on it. Its button waits for "I understand".
     const modal = document.getElementById('deleteForeverModal');
     const deleteForm = modal.querySelector('form');
     const understood = document.getElementById('deleteForeverUnderstood');
+    const understoodLabel = modal.querySelector('label[for="deleteForeverUnderstood"]');
     const deleteButton = deleteForm.querySelector('button[type="submit"]');
     const deleteLabel = deleteButton.innerHTML;
     let deleting = false;
 
     modal.addEventListener('show.bs.modal', function (event) {
         const button = event.relatedTarget;
+        const ids = button.dataset.ids.split(',');
         deleteForm.action = button.dataset.action;
+        deleteForm.querySelectorAll('input[name="ids"]').forEach(function (input) { input.remove(); });
+        ids.forEach(function (id) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'ids';
+            input.value = id;
+            deleteForm.appendChild(input);
+        });
         document.getElementById('deleteForeverName').textContent = button.dataset.name;
-        understood.checked = false;     // asked again for every item
+        understoodLabel.textContent = ids.length === 1 ? 'I understand that this item cannot be recovered.'
+            : 'I understand that these ' + ids.length + ' items cannot be recovered.';
+        understood.checked = false;     // asked again for every batch
         deleteButton.disabled = true;
     });
 

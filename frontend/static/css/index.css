@@ -1496,6 +1496,17 @@ body.is-navigating .sidebar .nav-link.is-navigation-target {
     border-radius: 8px;
 }
 
+/* a table's "Delete mode" button beside its title (delete_mode.html) */
+.skel-delete-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.skel-delete-toggle {
+    width: 102px;
+}
+
 /* ---------- Cards ---------- */
 .skel-card,
 .skel-table-card,
@@ -2436,4 +2447,74 @@ div.dash-item:hover {
     .is-ongoing .event-tile::after {
         animation: none;
     }
+}
+/* ==========================================================
+   Delete mode (delete-mode.js): the Masterlist, Linkage/Files and Archives tables. The checkboxes sit in each
+   row's first cell, so no column is added and no table's column widths move.
+   ========================================================== */
+.delete-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+
+.delete-head > h2 {
+    margin-bottom: 0;
+}
+
+.delete-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.delete-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.delete-bar[hidden] {
+    display: none;
+}
+
+.delete-count {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ix-muted);
+}
+
+.row-select,
+.select-all {
+    display: none;
+}
+
+.is-deleting .row-select,
+.is-deleting .select-all {
+    display: inline-block;
+    margin: 0 8px 0 0;
+    vertical-align: -2px;
+    cursor: pointer;
+}
+
+/* the Masterlist's # column is narrow: the box takes the number's place while delete mode is on */
+.is-deleting .row-number {
+    display: none;
+}
+
+/* the app's green instead of Bootstrap's blue */
+.row-select:checked,
+.select-all:checked,
+.select-all[type="checkbox"]:indeterminate {      /* as specific as Bootstrap's own rule for it */
+    background-color: var(--ix-green-600);
+    border-color: var(--ix-green-600);
+}
+
+.row-select:focus,
+.select-all:focus {
+    border-color: var(--ix-khaki-500);
+    box-shadow: 0 0 0 4px rgba(93, 134, 75, 0.25);
 }

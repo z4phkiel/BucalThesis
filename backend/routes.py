@@ -981,19 +981,35 @@ def student_detail(student_id):
     return render_template('student.html', student=student)
 
 
-@main_bp.route("/enrolled/<int:student_id>/archive", methods=['POST'])
-def archive_student(student_id):
-    """Move the student to the Archives. Their enrollment form and report cards stay with them, untouched."""
-    student = active(Enrollment).filter_by(id=student_id).first_or_404()
-    cards = active(Grades).filter_by(student_id=student.id).count()
-    student.archived_at = utc_now()
-    log_activity('masterlist', 'DELETE', f'Moved {full_name(student)} to the Archives',
-                 log_changes({**log_snapshot(student, LOG_FIELDS[Enrollment]), 'Report cards': str(cards)}, {}))
+def ticked_ids():
+    """The rows ticked in a table's delete mode (delete-mode.js), or one row's id from its menu."""
+    return request.form.getlist('ids', type=int)
+
+
+@main_bp.route("/enrolled/archive", methods=['POST'])
+def archive_student():
+    """Move the ticked students to the Archives. Their enrollment forms and report cards stay with them, untouched.
+    Students already archived (e.g. from another tab) are skipped."""
+    ids = ticked_ids()
+    if not ids:
+        abort(400)
+    students = active(Enrollment).filter(Enrollment.id.in_(ids)).order_by(Enrollment.id).all()
+    if not students:
+        abort(404)
+    # One query for every student's count, not one round trip to the cloud database each
+    cards = dict(active(Grades).filter(Grades.student_id.in_([s.id for s in students]))
+                 .with_entities(Grades.student_id, db.func.count()).group_by(Grades.student_id).all())
+    for student in students:
+        student.archived_at = utc_now()
+        log_activity('masterlist', 'DELETE', f'Moved {full_name(student)} to the Archives',
+                     log_changes({**log_snapshot(student, LOG_FIELDS[Enrollment]),
+                                  'Report cards': str(cards.get(student.id, 0))}, {}))
     db.session.commit()
-    message = f'Moved {full_name(student)} to the Archives.'
-    # The Masterlist's script (enrolled.js) removes the row itself, so the page keeps its search and page
+    message = (f'Moved {full_name(students[0])} to the Archives.' if len(students) == 1
+               else f'Moved {len(students)} students to the Archives.')
+    # The Masterlist's script (delete-mode.js) removes the rows itself, so the page keeps its search and page
     if request.headers.get('Sec-Fetch-Mode', 'navigate') != 'navigate':
-        return {'message': message}
+        return {'message': message, 'ids': [student.id for student in students]}
     flash(message, 'success')
     return redirect(url_for('main.enrolled'))
 
@@ -1750,14 +1766,27 @@ def edit_link(link_id):
     return redirect(url_for('main.linkagefiles'))
  
  
-@main_bp.route("/linkage/links/<int:link_id>/delete", methods=['POST'])
-def delete_link(link_id):
-    link = active(LinkItem).filter_by(id=link_id).first_or_404()
-    link.archived_at = utc_now()
-    log_activity('linkage', 'DELETE', f'Moved link {named(link.title)} to the Archives', log_changes(log_snapshot(link, LOG_FIELDS[LinkItem]), {}))
+def archive_linkage(model, noun):
+    """Move the ticked links or files to the Archives. Ones already there (e.g. from another tab) are skipped."""
+    ids = ticked_ids()
+    items = active(model).filter(model.id.in_(ids)).order_by(model.id).all() if ids else []
+    for item in items:
+        item.archived_at = utc_now()
+        log_activity('linkage', 'DELETE', f'Moved {noun} {named(item.title)} to the Archives',
+                     log_changes(log_snapshot(item, LOG_FIELDS[model]), {}))
     db.session.commit()
-    flash('Link moved to the Archives.', 'success')
+    if not items:
+        flash(f'Nothing was moved: those {noun}s are already in the Archives.', 'warning')
+    elif len(items) == 1:
+        flash(f'{noun.capitalize()} moved to the Archives.', 'success')
+    else:
+        flash(f'Moved {len(items)} {noun}s to the Archives.', 'success')
     return redirect(url_for('main.linkagefiles'))
+
+
+@main_bp.route("/linkage/links/delete", methods=['POST'])
+def delete_link():
+    return archive_linkage(LinkItem, 'link')
  
  
 # ----- Files -----
@@ -1814,14 +1843,9 @@ def edit_file(file_id):
     return redirect(url_for('main.linkagefiles'))
  
  
-@main_bp.route("/linkage/files/<int:file_id>/delete", methods=['POST'])
-def delete_file(file_id):
-    item = active(FileItem).filter_by(id=file_id).first_or_404()
-    item.archived_at = utc_now()
-    log_activity('linkage', 'DELETE', f'Moved file {named(item.title)} to the Archives', log_changes(log_snapshot(item, LOG_FIELDS[FileItem]), {}))
-    db.session.commit()
-    flash('File moved to the Archives.', 'success')
-    return redirect(url_for('main.linkagefiles'))
+@main_bp.route("/linkage/files/delete", methods=['POST'])
+def delete_file():
+    return archive_linkage(FileItem, 'file')
  
  
 @main_bp.route("/linkage/files/<int:file_id>/download")
@@ -2037,48 +2061,56 @@ def archives():
     )
 
 
-def change_archived(kind, item_id, restore):
-    """Restores an archived item, or deletes it for good. An item that isn't archived is never touched."""
+def change_archived(kind, restore):
+    """Restores the ticked archived items (or one row's, from its menu), or deletes them for good.
+    An item that isn't archived is never touched."""
     if kind not in ARCHIVE_KINDS:
         abort(404)
     model, label, area, name_column = ARCHIVE_KINDS[kind]
+    ids = ticked_ids()
 
     # Queries, so a report card's file is never loaded: only the columns the log lists
     columns = LOG_FIELDS[model]
-    rows = model.query.filter(model.id == item_id, model.archived_at.isnot(None))
-    values = rows.with_entities(*[getattr(model, column) for column in columns]).first()
-    changed = values is not None and (rows.update({'archived_at': None}) if restore else delete_archived_rows(model, rows))
+    rows = model.query.filter(model.id.in_(ids), model.archived_at.isnot(None))
+    found = rows.with_entities(*[getattr(model, column) for column in columns]).order_by(model.id).all() if ids else []
+    changed = bool(found) and (rows.update({'archived_at': None}) if restore else delete_archived_rows(model, rows))
 
-    # Nothing changed when the item already left the Archives, e.g. a second click or another open tab
+    # Nothing changed when the items already left the Archives, e.g. a second click or another open tab
     if not changed:
-        flash('That item is no longer in the Archives.', 'warning')
+        flash('That item is no longer in the Archives.' if len(ids) <= 1 else 'Those items are no longer in the Archives.',
+              'warning')
         return redirect(url_for('main.archives'))
 
-    snapshot = log_snapshot(values, columns)
-    item = archived_item_name(label, values, name_column)
-    if restore:
-        # The item itself is unchanged, so its values are listed as they are
-        details = [['Status', 'In the Archives', 'Restored']] + [[field, value, value] for field, value in snapshot.items() if value]
-        log_activity(area, 'UPDATE', f'Restored {item} from the Archives', details)
-    else:
-        log_activity(area, 'DELETE', f'Permanently deleted {item}', log_changes(snapshot, {}))
+    for values in found:
+        snapshot = log_snapshot(values, columns)
+        item = archived_item_name(label, values, name_column)
+        if restore:
+            # The item itself is unchanged, so its values are listed as they are
+            details = [['Status', 'In the Archives', 'Restored']] + [[field, value, value] for field, value in snapshot.items() if value]
+            log_activity(area, 'UPDATE', f'Restored {item} from the Archives', details)
+        else:
+            log_activity(area, 'DELETE', f'Permanently deleted {item}', log_changes(snapshot, {}))
     db.session.commit()
-    flash(f'{label} restored.' if restore else f'{label} deleted permanently.', 'success')
+    count, plural = len(found), label.lower() + 's'
+    if restore:
+        flash(f'{label} restored.' if count == 1 else f'Restored {count} {plural}.', 'success')
+    else:
+        flash(f'{label} deleted permanently.' if count == 1 else f'Deleted {count} {plural} permanently.', 'success')
     return redirect(url_for('main.archives'))
 
 
-@main_bp.route("/archives/<kind>/<int:item_id>/restore", methods=['POST'])
-def restore_archived(kind, item_id):
-    return change_archived(kind, item_id, restore=True)
+@main_bp.route("/archives/<kind>/restore", methods=['POST'])
+def restore_archived(kind):
+    return change_archived(kind, restore=True)
 
 
-@main_bp.route("/archives/<kind>/<int:item_id>/delete", methods=['POST'])
-def delete_archived(kind, item_id):
+@main_bp.route("/archives/<kind>/delete", methods=['POST'])
+def delete_archived(kind):
     # The popup's "I understand" box: ticked there before the button unlocks, and checked again here
     if request.form.get('understood') != 'yes':
-        flash('Tick "I understand that this item cannot be recovered" to delete it permanently.', 'danger')
+        flash('Tick "I understand" to delete permanently.', 'danger')
         return redirect(url_for('main.archives'))
-    return change_archived(kind, item_id, restore=False)
+    return change_archived(kind, restore=False)
 
 
 @main_bp.route('/welcome')

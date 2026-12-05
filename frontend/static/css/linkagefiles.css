@@ -82,13 +82,19 @@
     box-shadow: 0 0 0 4px rgba(93, 134, 75, 0.18);
 }
 
-/* ---------- Section headings inside the cards ---------- */
-.card-body > h2.h5 {
+/* ---------- Section headings inside the cards. With delete mode (delete_mode.html) the title shares a row with its
+   buttons, and the row takes the line under it. ---------- */
+.card-body > h2.h5,
+.card-body > .delete-head {
     margin-bottom: 1.1rem !important;
     padding-bottom: 12px;
+    border-bottom: 1px dashed var(--lf-khaki-500);
+}
+
+.card-body > h2.h5,
+.delete-head > h2.h5 {
     font-weight: 700;
     color: var(--lf-green-700);
-    border-bottom: 1px dashed var(--lf-khaki-500);
 }
 
 /* ---------- Add / upload forms: the same height and text as the search bar ---------- */

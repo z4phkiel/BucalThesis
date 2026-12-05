@@ -71,7 +71,7 @@
 {% macro archive_section(title, columns) %}
 <div class="skel-card skel-card-linkage">
     <div class="skel-card-body">
-        <div class="skel-section-title">{{ title }}</div>
+        <div class="skel-section-title skel-delete-head">{{ title }}<span class="skel skel-button skel-button-sm skel-delete-toggle"></span></div>
         <div class="skel-table-frame">
             {{ table(columns + [
                 {'label': 'Archived', 'width': '19%', 'bars': ['62%', '54%']},
@@ -140,9 +140,10 @@
     <span class="visually-hidden">Loading the masterlist</span>
     <div class="skel-head skel-head-slim">
         <div class="skel-title skel-title-list">Enrolled Students</div>
-        {# The spreadsheet buttons, with the same permissions as enrolled.html #}
+        {# Delete mode and the spreadsheet buttons, with the same permissions as enrolled.html #}
         <div class="skel-actions">
             {% if can('edit_students') %}
+            <span class="skel skel-button skel-button-sm skel-delete-toggle"></span>
             <span class="skel skel-button skel-button-sm" style="width: 118px"></span>
             <span class="skel skel-button skel-button-sm" style="width: 64px"></span>
             {% endif %}
@@ -220,7 +221,7 @@
     {{ search_card('Search Linkages', 'skel-card-slim') }}
     <div class="skel-card skel-card-linkage">
         <div class="skel-card-body">
-            <div class="skel-section-title">Important Links</div>
+            <div class="skel-section-title skel-delete-head">Important Links{% if can('edit_files') %}<span class="skel skel-button skel-button-sm skel-delete-toggle"></span>{% endif %}</div>
             {{ upload_form() }}
             <div class="skel-table-frame">
                 {{ table([
@@ -233,7 +234,7 @@
     </div>
     <div class="skel-card skel-card-linkage">
         <div class="skel-card-body">
-            <div class="skel-section-title">Important Files</div>
+            <div class="skel-section-title skel-delete-head">Important Files{% if can('edit_files') %}<span class="skel skel-button skel-button-sm skel-delete-toggle"></span>{% endif %}</div>
             {{ upload_form() }}
             <span class="skel skel-help"></span>
             <div class="skel-table-frame">

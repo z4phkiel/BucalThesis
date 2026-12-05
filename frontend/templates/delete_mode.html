@@ -1,0 +1,32 @@
+{# Delete mode (delete-mode.js): a table's toggle, its bar of actions and the batch form the rows' checkboxes belong to.
+   The page puts data-delete-mode, data-noun and data-nouns on an element holding these and the table.
+   An Archives table passes delete_url: its bar has Restore and Delete permanently (archives.js fills that popup);
+   other tables move the ticked rows to the Archives. fetch: sent without leaving the page (the Masterlist). #}
+{% macro delete_tools(form_id, action, delete_url=None, fetch=False) %}
+<div class="delete-tools">
+    <div class="delete-bar" data-delete-bar hidden>
+        <span class="delete-count" data-delete-count aria-live="polite">0 selected</span>
+        {% if delete_url %}
+        <button type="button" class="btn btn-sm btn-success" data-delete-action="restore" disabled>Restore</button>
+        <button type="button" class="btn btn-sm btn-danger" data-delete-action="delete" disabled
+                data-bs-toggle="modal" data-bs-target="#deleteForeverModal" data-action="{{ delete_url }}">Delete permanently</button>
+        {% else %}
+        <button type="button" class="btn btn-sm btn-danger" data-delete-action="archive" disabled>Move to Archives</button>
+        {% endif %}
+    </div>
+    <button type="button" class="btn btn-sm btn-success" data-delete-toggle aria-pressed="false">Delete mode</button>
+    <form id="{{ form_id }}" action="{{ action }}" method="POST" data-delete-form="{{ 'restore' if delete_url else 'archive' }}"{% if fetch %} data-fetch{% endif %} hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+</div>
+{% endmacro %}
+
+{# The box in the first header cell: ticks the rows shown now (not those left out by a search or on another page) #}
+{% macro tick_all(nouns) -%}
+<input type="checkbox" class="form-check-input select-all" aria-label="Select every {{ nouns }} shown">
+{%- endmacro %}
+
+{# The box in a row's first cell #}
+{% macro tick(form_id, id, name) -%}
+<input type="checkbox" class="form-check-input row-select" name="ids" value="{{ id }}" form="{{ form_id }}" data-name="{{ name }}" aria-label="Select {{ name }}">
+{%- endmacro %}

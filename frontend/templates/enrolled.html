@@ -3,6 +3,7 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/enrolled.css') }}">
 {% from 'activity_tabs.html' import activity_tabs with context %}
+{% from 'delete_mode.html' import delete_tools, tick, tick_all %}
 
 {# A header that enrolled.js sorts by; a plain header when there are no students to sort #}
 {% macro sort_header(key, label) -%}
@@ -18,11 +19,15 @@
 {%- endif %}
 {%- endmacro %}
 
+{# Delete mode (delete-mode.js): tick several students and move them to the Archives at once #}
+{% set delete_mode = can('edit_students') and students %}
+<div {% if delete_mode %}data-delete-mode data-noun="student" data-nouns="students"{% endif %}>
 <div class="d-flex align-items-center justify-content-between mb-3">
     <h3 class="fw-bold mb-0">Enrolled Students</h3>
     {# The spreadsheet (student_sheet.py): import.js sends the chosen file and asks about students already listed #}
     {% if can('edit_students') or can('view_enrollment') %}
     <div class="masterlist-actions">
+        {% if delete_mode %}{{ delete_tools('masterlistDelete', url_for('main.archive_student'), fetch=True) }}{% endif %}
         {% if can('edit_students') %}
         <a class="btn btn-sm btn-success" href="{{ url_for('main.student_template') }}" download
            title="The blank spreadsheet to fill in, one student per row">Blank template</a>
@@ -62,7 +67,7 @@
     <table class="table table-striped table-hover align-middle">
         <thead class="table-light">
             <tr>
-                <th>#</th>
+                <th>{% if delete_mode %}{{ tick_all('student') }}{% endif %}<span class="row-number">#</span></th>
                 {{ sort_header('name', 'Student Name') }}
                 <th>LRN</th>
                 {{ sort_header('grade', 'Grade Level') }}
@@ -75,7 +80,7 @@
             {% for student in students %}
             {% set full_name = student.last_name ~ ', ' ~ [student.first_name, student.middle_name, student.extension_name] | select | join(' ') %}
             <tr class="student-row" data-grade="{{ student.grade_level or '' }}" data-sex="{{ student.sex or '' }}">
-                <td>{{ loop.index }}</td>
+                <td>{% if delete_mode %}{{ tick('masterlistDelete', student.id, full_name) }}{% endif %}<span class="row-number">{{ loop.index }}</span></td>
                 {# The badge comes first so a long name's dots never hide it; enrolled.js reads the name from the title #}
                 <td class="student-name" title="{{ full_name }}">
                     {%- if student.id in unsigned %}<span class="no-signature-badge" title="Imported without a signature. Edit the enrollment form to add one.">No signature</span> {% endif -%}
@@ -85,7 +90,7 @@
                 <td>{{ student.sex | capitalize if student.sex else '—' }}</td>
                 <td>{{ student.date_signed.strftime('%B %d, %Y') if student.date_signed else '—' }}</td>
                 <td class="text-center">
-                    {% if can('view_enrollment') or can('view_grades') or can('edit_students') %}
+                    {% if can('view_enrollment') or can('view_grades') %}
                     <div class="dropdown">
                         <!-- Fixed positioning lets the menu open past the table's edge instead of being cut off -->
                         <button type="button" class="student-actions" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Actions for {{ full_name }}">
@@ -94,16 +99,6 @@
                         <ul class="dropdown-menu dropdown-menu-end student-menu">
                             {% if can('view_enrollment') %}<li><a class="dropdown-item" href="{{ url_for('main.student_detail', student_id=student.id) }}">View enrollment form</a></li>{% endif %}
                             {% if can('view_grades') %}<li><a class="dropdown-item" href="{{ url_for('main.student_grades', student_id=student.id) }}">View grades</a></li>{% endif %}
-                            {% if can('edit_students') %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li>
-                                <form action="{{ url_for('main.archive_student', student_id=student.id) }}" method="POST"
-                                      data-archive="Move {{ full_name }}, with their enrollment form and report cards, to the Archives?">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="dropdown-item student-menu-danger">Delete</button>
-                                </form>
-                            </li>
-                            {% endif %}
                         </ul>
                     </div>
                     {% endif %}
@@ -132,6 +127,7 @@
     <span id="studentPagerSummary" class="table-pager-summary" aria-live="polite"></span>
 </nav>
 {% endcall %}
+</div>
 
 {% if can('edit_students') %}
 {# Filled by import.js: the students already on the Masterlist (Overwrite / Skip / Cancel), or why the file was refused #}
@@ -155,5 +151,6 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/enrolled/enrolled.js') }}"></script>
+{% if can('edit_students') %}<script src="{{ url_for('static', filename='js/delete-mode.js') }}"></script>{% endif %}
 {% if can('edit_students') %}<script src="{{ url_for('static', filename='js/enrolled/import.js') }}"></script>{% endif %}
 {% endblock %}

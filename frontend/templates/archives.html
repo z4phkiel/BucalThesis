@@ -8,21 +8,27 @@
 
 {% block content %}
 {% from 'row_menu.html' import row_menu %}
+{% from 'delete_mode.html' import delete_tools, tick, tick_all %}
 {% macro size(bytes) -%}
 {% if bytes is none %}—{% elif bytes >= 1048576 %}{{ (bytes / 1048576) | round(1) }} MB{% else %}{{ (bytes / 1024) | round(1) }} KB{% endif %}
 {%- endmacro %}
 
-{# One card per kind of item. The caller fills in the item's own cells; the date and actions are the same
-   for all. name is the field the delete popup shows, so it is clear what is about to go. #}
-{% macro section(kind, title, items, columns, name) %}
-<section class="card shadow-sm mb-3" aria-labelledby="{{ kind }}-title">
+{# One card per kind of item. The caller fills in the item's own cells, starting its first cell with the given box
+   for delete mode (delete-mode.js); the date and actions are the same for all. name is the field the delete popup
+   shows, so it is clear what is about to go; noun names one item. #}
+{% macro section(kind, title, items, columns, name, noun) %}
+<section class="card shadow-sm mb-3" aria-labelledby="{{ kind }}-title"{% if items %} data-delete-mode data-noun="{{ noun }}" data-nouns="{{ title | lower }}"{% endif %}>
     <div class="card-body">
-        <h2 id="{{ kind }}-title" class="h5 mb-3">{{ title }}</h2>
+        <div class="delete-head">
+            <h2 id="{{ kind }}-title" class="h5">{{ title }}</h2>
+            {% if items %}{{ delete_tools('restore-' ~ kind, url_for('main.restore_archived', kind=kind),
+                                          delete_url=url_for('main.delete_archived', kind=kind)) }}{% endif %}
+        </div>
         <div class="table-responsive">
             <table class="table table-striped table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        {% for column in columns %}<th>{{ column }}</th>{% endfor %}
+                        {% for column in columns %}<th>{% if loop.first and items %}{{ tick_all(noun) }}{% endif %}{{ column }}</th>{% endfor %}
                         <th>Archived</th>
                         <th class="text-center">Actions</th>
                     </tr>
@@ -30,22 +36,18 @@
                 <tbody>
                     {% for item in items %}
                     <tr>
-                        {{ caller(item) }}
+                        {{ caller(item, tick('restore-' ~ kind, item.id, item[name] or 'this ' ~ noun)) }}
                         <td class="text-nowrap">{{ item.archived_at.strftime('%b %d, %Y') }}</td>
                         <td class="text-center">
                             {% call row_menu(item[name] or 'this item') %}
                             <li>
-                                <form action="{{ url_for('main.restore_archived', kind=kind, item_id=item.id) }}" method="POST"
+                                <form action="{{ url_for('main.restore_archived', kind=kind) }}" method="POST"
                                       data-restore="{{ item[name] or '' }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="ids" value="{{ item.id }}">
                                     <button type="submit" class="dropdown-item">Restore</button>
                                 </form>
                             </li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><button type="button" class="dropdown-item row-menu-danger"
-                                        data-bs-toggle="modal" data-bs-target="#deleteForeverModal"
-                                        data-action="{{ url_for('main.delete_archived', kind=kind, item_id=item.id) }}"
-                                        data-name="{{ item[name] or 'This item' }}">Delete permanently</button></li>
                             {% endcall %}
                         </td>
                     </tr>
@@ -66,8 +68,8 @@
 {# Says "Restoring ..." to screen readers while archives.js covers the row #}
 <div id="archivesStatus" class="visually-hidden" role="status"></div>
 
-{% call(s) section('students', 'Students', students, ['Student', 'LRN', 'Grade Level', 'Report Cards'], 'name') %}
-<td><a href="{{ url_for('main.student_detail', student_id=s.id) }}">{{ s.name or '—' }}<span class="visually-hidden">, view enrollment form</span></a></td>
+{% call(s, box) section('students', 'Students', students, ['Student', 'LRN', 'Grade Level', 'Report Cards'], 'name', 'student') %}
+<td>{{ box }}<a href="{{ url_for('main.student_detail', student_id=s.id) }}">{{ s.name or '—' }}<span class="visually-hidden">, view enrollment form</span></a></td>
 <td class="archives-lrn">{{ s.lrn_no or '—' }}</td>
 <td>{{ s.grade_level.replace('_', ' ') if s.grade_level else '—' }}</td>
 <td>
@@ -81,33 +83,33 @@
 </td>
 {% endcall %}
 
-{% call(r) section('report-cards', 'Report Cards', report_cards, ['Student', 'Grade Level', 'File'], 'original_filename') %}
-<td>{{ [r.last_name, r.first_name] | select | join(', ') or '—' }}</td>
+{% call(r, box) section('report-cards', 'Report Cards', report_cards, ['Student', 'Grade Level', 'File'], 'original_filename', 'report card') %}
+<td>{{ box }}{{ [r.last_name, r.first_name] | select | join(', ') or '—' }}</td>
 <td>{{ r.grade_level }}</td>
 <td><a href="{{ url_for('main.download_report_card', report_id=r.id) }}">{{ r.original_filename }}</a></td>
 {% endcall %}
 
-{% call(e) section('events', 'Calendar Events', events, ['Description', 'Tag', 'Date'], 'description') %}
-<td>{{ e.description or '—' }}</td>
+{% call(e, box) section('events', 'Calendar Events', events, ['Description', 'Tag', 'Date'], 'description', 'event') %}
+<td>{{ box }}{{ e.description or '—' }}</td>
 <td>{{ e.tag | capitalize }}</td>
 <td class="text-nowrap">
     {{ e.event_date.strftime('%b %d, %Y') }}{% if e.end_date and e.end_date != e.event_date %} – {{ e.end_date.strftime('%b %d, %Y') }}{% endif %}
 </td>
 {% endcall %}
 
-{% call(link) section('links', 'Links', links, ['Title', 'Link'], 'title') %}
-<td>{{ link.title }}</td>
+{% call(link, box) section('links', 'Links', links, ['Title', 'Link'], 'title', 'link') %}
+<td>{{ box }}{{ link.title }}</td>
 <td><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.url }}</a></td>
 {% endcall %}
 
-{% call(f) section('files', 'Files', files, ['Title', 'File', 'Size'], 'title') %}
-<td>{{ f.title }}</td>
+{% call(f, box) section('files', 'Files', files, ['Title', 'File', 'Size'], 'title', 'file') %}
+<td>{{ box }}{{ f.title }}</td>
 <td><a href="{{ url_for('main.download_file', file_id=f.id) }}">{{ f.filename }}</a></td>
 <td class="text-nowrap">{{ size(f.size) }}</td>
 {% endcall %}
 
-{% call(p) section('pictures', 'Pictures', pictures, ['Title', 'File', 'Size'], 'title') %}
-<td>{{ p.title }}</td>
+{% call(p, box) section('pictures', 'Pictures', pictures, ['Title', 'File', 'Size'], 'title', 'picture') %}
+<td>{{ box }}{{ p.title }}</td>
 <td><a href="{{ url_for('main.view_picture', picture_id=p.id) }}" target="_blank">{{ p.filename }}</a></td>
 <td class="text-nowrap">{{ size(p.size) }}</td>
 {% endcall %}
@@ -146,5 +148,6 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/row-menu.js') }}"></script>
+<script src="{{ url_for('static', filename='js/delete-mode.js') }}"></script>
 <script src="{{ url_for('static', filename='js/archives/archives.js') }}"></script>
 {% endblock %}
