@@ -17,7 +17,7 @@
    for delete mode (delete-mode.js); the date and actions are the same for all. name is the field the delete popup
    shows, so it is clear what is about to go; noun names one item. #}
 {% macro section(kind, title, items, columns, name, noun) %}
-<section class="card shadow-sm mb-3" aria-labelledby="{{ kind }}-title"{% if items %} data-delete-mode data-noun="{{ noun }}" data-nouns="{{ title | lower }}"{% endif %}>
+<section class="card shadow-sm mb-3" aria-labelledby="{{ kind }}-title"{% if items %} data-delete-mode data-noun="{{ noun }}"{% endif %}>
     <div class="card-body">
         <div class="delete-head">
             <h2 id="{{ kind }}-title" class="h5">{{ title }}</h2>
@@ -36,7 +36,7 @@
                 <tbody>
                     {% for item in items %}
                     <tr>
-                        {{ caller(item, tick('restore-' ~ kind, item.id, item[name] or 'this ' ~ noun)) }}
+                        {{ caller(item, tick('restore-' ~ kind, item.id, item[name] or 'this ' ~ noun, noun)) }}
                         <td class="text-nowrap">{{ item.archived_at.strftime('%b %d, %Y') }}</td>
                         <td class="text-center">
                             {% call row_menu(item[name] or 'this item') %}

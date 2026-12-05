@@ -21,13 +21,12 @@
 
 {# Delete mode (delete-mode.js): tick several students and move them to the Archives at once #}
 {% set delete_mode = can('edit_students') and students %}
-<div {% if delete_mode %}data-delete-mode data-noun="student" data-nouns="students"{% endif %}>
+<div {% if delete_mode %}data-delete-mode data-noun="student"{% endif %}>
 <div class="d-flex align-items-center justify-content-between mb-3">
     <h3 class="fw-bold mb-0">Enrolled Students</h3>
     {# The spreadsheet (student_sheet.py): import.js sends the chosen file and asks about students already listed #}
     {% if can('edit_students') or can('view_enrollment') %}
     <div class="masterlist-actions">
-        {% if delete_mode %}{{ delete_tools('masterlistDelete', url_for('main.archive_student'), fetch=True) }}{% endif %}
         {% if can('edit_students') %}
         <a class="btn btn-sm btn-success" href="{{ url_for('main.student_template') }}" download
            title="The blank spreadsheet to fill in, one student per row">Blank template</a>
@@ -59,6 +58,7 @@
             placeholder="Search by student name or LRN..."
             autocomplete="off"
         >
+        {% if delete_mode %}{{ delete_tools('masterlistDelete', url_for('main.archive_student'), fetch=True) }}{% endif %}
     </div>
 </div>
 
@@ -80,7 +80,7 @@
             {% for student in students %}
             {% set full_name = student.last_name ~ ', ' ~ [student.first_name, student.middle_name, student.extension_name] | select | join(' ') %}
             <tr class="student-row" data-grade="{{ student.grade_level or '' }}" data-sex="{{ student.sex or '' }}">
-                <td>{% if delete_mode %}{{ tick('masterlistDelete', student.id, full_name) }}{% endif %}<span class="row-number">{{ loop.index }}</span></td>
+                <td>{% if delete_mode %}{{ tick('masterlistDelete', student.id, full_name, 'student') }}{% endif %}<span class="row-number">{{ loop.index }}</span></td>
                 {# The badge comes first so a long name's dots never hide it; enrolled.js reads the name from the title #}
                 <td class="student-name" title="{{ full_name }}">
                     {%- if student.id in unsigned %}<span class="no-signature-badge" title="Imported without a signature. Edit the enrollment form to add one.">No signature</span> {% endif -%}

@@ -1,37 +1,52 @@
-// Delete mode: a table's "Delete mode" button shows a checkbox in each row, so several rows go to the Archives
-// (or, in the Archives, are restored or deleted for good) in one step. A table opts in with data attributes:
-//   [data-delete-mode] data-noun, data-nouns    holds the toggle, the bar, the batch form and the table
-//   [data-delete-toggle]                        "Delete mode" / "Done"; Done clears every tick
-//   [data-delete-bar] with [data-delete-count]  shown while on, with the action buttons
+// Delete mode: a trashcan icon shows a checkbox in each row, so several rows go to the Archives (or, in the Archives,
+// are restored or deleted for good) in one step. A page opts in with data attributes (delete_mode.html):
+//   [data-delete-mode] data-noun                holds the trashcan, the action icons, the batch form and the table(s)
+//   [data-delete-toggle]                        the trashcan: on and off (aria-pressed); off clears every tick
+//   [data-delete-bar], [data-delete-count]      the action icons, shown while on; a hidden "3 selected" for screen readers
 //   [data-delete-action="archive" | "restore"]  sends the batch form of the same name; any other action (the Archives'
 //                                               "delete", a popup) only gets data-name and data-ids kept up to date
 //   form[data-delete-form="archive" | "restore"]  the form the rows' checkboxes belong to (their form attribute)
-//   input.select-all, input.row-select           in the first header cell and in each row's first cell
+//   input.select-all, input.row-select           in a table's first header cell and in each row's first cell; a row's
+//                                               data-noun names its kind, so Linkage/Files reads "2 links and 1 file"
 // A form with data-fetch (the Masterlist) is sent without leaving the page. The holder then gets a "rowsarchived"
 // event with the ids the server moved, and the page removes those rows itself, keeping its search and page.
 document.addEventListener('DOMContentLoaded', function () {
     const NAMES_SHOWN = 5;
+    // An action icon's tooltip and screen reader label, with the ticked rows counted (amount) or none ticked
+    const LABELS = {
+        archive: function (amount) { return amount ? 'Move ' + amount + ' to the Archives' : 'Move to Archives'; },
+        restore: function (amount) { return amount ? 'Restore ' + amount : 'Restore'; },
+        delete: function (amount) { return amount ? 'Delete ' + amount + ' permanently' : 'Delete permanently'; },
+    };
 
     document.querySelectorAll('[data-delete-mode]').forEach(function (holder) {
         const toggle = holder.querySelector('[data-delete-toggle]');
         const bar = holder.querySelector('[data-delete-bar]');
         const count = holder.querySelector('[data-delete-count]');
         const actions = holder.querySelectorAll('[data-delete-action]');
-        const selectAll = holder.querySelector('.select-all');
+        const selectAlls = holder.querySelectorAll('.select-all');
         let sending = false;        // a Restore on its way: the page is about to change
 
-        function boxes() {
-            return Array.from(holder.querySelectorAll('.row-select'));
+        function boxes(within) {
+            return Array.from((within || holder).querySelectorAll('.row-select'));
         }
         function ticked() {
             return boxes().filter(function (box) { return box.checked; });
         }
-        // Rows left out by a search or on another page have no layout box
-        function shown() {
-            return boxes().filter(function (box) { return box.offsetParent !== null; });
+        // A select-all box's own table's rows that are shown: rows left out by a search or on another page have no box
+        function shown(selectAll) {
+            return boxes(selectAll.closest('table')).filter(function (box) { return box.offsetParent !== null; });
         }
-        function amount(n) {
-            return n + ' ' + (n === 1 ? holder.dataset.noun : holder.dataset.nouns);
+        // "3 students", or "2 links and 1 file" for a page with two tables
+        function amount(list) {
+            const counts = new Map();
+            list.forEach(function (box) {
+                const noun = box.dataset.noun || holder.dataset.noun;
+                counts.set(noun, (counts.get(noun) || 0) + 1);
+            });
+            return Array.from(counts, function (entry) {
+                return entry[1] + ' ' + entry[0] + (entry[1] === 1 ? '' : 's');
+            }).join(' and ');
         }
         // Every tick is named or counted, so rows hidden by a search or on another page never go unseen
         function names(list) {
@@ -41,24 +56,28 @@ document.addEventListener('DOMContentLoaded', function () {
 
         function update() {
             const list = ticked();
-            count.textContent = list.length + ' selected';
+            const counted = list.length ? amount(list) : '';
+            count.textContent = holder.classList.contains('is-deleting') ? list.length + ' selected' : '';
             actions.forEach(function (action) {
+                const label = LABELS[action.dataset.deleteAction](counted);
                 action.disabled = sending || !list.length;
+                action.setAttribute('aria-label', label);
+                action.title = label;
+                action.querySelector('.delete-badge').textContent = list.length || '';
                 action.dataset.ids = list.map(function (box) { return box.value; }).join(',');
-                action.dataset.name = list.length === 1 ? list[0].dataset.name : amount(list.length) + ': ' + names(list);
+                action.dataset.name = list.length === 1 ? list[0].dataset.name : counted + ': ' + names(list);
             });
-            if (selectAll) {
-                const visible = shown();
+            selectAlls.forEach(function (selectAll) {
+                const visible = shown(selectAll);
                 const on = visible.filter(function (box) { return box.checked; }).length;
                 selectAll.checked = visible.length > 0 && on === visible.length;
                 selectAll.indeterminate = on > 0 && on < visible.length;
-            }
+            });
         }
 
         function setMode(on) {
             holder.classList.toggle('is-deleting', on);
             toggle.setAttribute('aria-pressed', String(on));
-            toggle.textContent = on ? 'Done' : 'Delete mode';
             bar.hidden = !on;
             if (!on) {
                 boxes().forEach(function (box) { box.checked = false; });
@@ -81,8 +100,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 holder.dispatchEvent(new CustomEvent('rowsarchived', { detail: { ids: reply.ids } }));
                 confirmToast.done(reply.message);
             }).catch(function (error) {
-                confirmToast.done('Could not move the ' + holder.dataset.nouns + ' to the Archives. Please try again.', 'danger');
-                throw error;        // the toast closes and focus goes back to the button
+                confirmToast.done('Could not move the ' + holder.dataset.noun + 's to the Archives. Please try again.', 'danger');
+                throw error;        // the toast closes and focus goes back to the icon
             });
         }
 
@@ -91,15 +110,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         holder.addEventListener('change', function (event) {
-            if (event.target === selectAll) {
-                shown().forEach(function (box) { box.checked = selectAll.checked; });
+            if (event.target.matches('.select-all')) {
+                shown(event.target).forEach(function (box) { box.checked = event.target.checked; });
             }
             if (event.target.matches('.row-select, .select-all')) {
                 update();
             }
         });
 
-        // A search or another page changes which rows are shown, and so the select-all box
+        // A search or another page changes which rows are shown, and so the select-all boxes
         ['input', 'click', 'keyup'].forEach(function (type) {
             document.addEventListener(type, function () {
                 if (holder.classList.contains('is-deleting')) {
@@ -117,13 +136,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (action.dataset.deleteAction === 'restore') {
                     sending = true;
                     action.disabled = true;
-                    action.textContent = 'Restoring...';
+                    action.setAttribute('aria-busy', 'true');
                     form.submit();
                     return;
                 }
                 const list = ticked();
                 confirmToast.ask({
-                    title: 'Move ' + amount(list.length) + ' to the Archives?',
+                    title: 'Move ' + amount(list) + ' to the Archives?',
                     note: names(list) + '. ' + (list.length === 1 ? 'It' : 'They') + ' can be restored from the Archives.',
                     opener: action,
                     onYes: function () {
@@ -140,11 +159,11 @@ document.addEventListener('DOMContentLoaded', function () {
         window.addEventListener('pageshow', function (event) {
             if (event.persisted) {
                 sending = false;
+                actions.forEach(function (action) { action.removeAttribute('aria-busy'); });
                 setMode(false);
-                actions.forEach(function (action) {
-                    if (action.dataset.deleteAction === 'restore') action.textContent = 'Restore';
-                });
             }
         });
+
+        update();       // labels and badges start from no ticks
     });
 });

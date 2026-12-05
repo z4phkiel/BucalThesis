@@ -8,23 +8,22 @@
 {% from 'activity_tabs.html' import activity_tabs with context %}
 {% from 'row_menu.html' import row_menu %}
 {% from 'delete_mode.html' import delete_tools, tick, tick_all %}
-{# Delete mode (delete-mode.js): tick several links or files and move them to the Archives at once #}
-{% set links_mode, files_mode = can('edit_files') and links, can('edit_files') and files %}
+{# Delete mode (delete-mode.js): one trashcan by the search bar ticks links and files, and moves them to the Archives at once #}
+{% set delete_mode = can('edit_files') and (links or files) %}
 {% call activity_tabs('linkage', 'Links & Files') %}
+<div{% if delete_mode %} data-delete-mode data-noun="item"{% endif %}>
 <div class="card linkage-search shadow-sm mb-3">
     <div class="card-body">
         <label for="linkageSearch" class="form-label">Search Linkages</label>
         <input type="search" id="linkageSearch" class="form-control" placeholder="Search links, files and pictures..." autocomplete="off">
+        {% if delete_mode %}{{ delete_tools('linkageDelete', url_for('main.delete_linkage')) }}{% endif %}
     </div>
 </div>
 
 <!-- Important links: add, edit, delete -->
-<div class="card shadow-sm mb-3" data-search-section{% if links_mode %} data-delete-mode data-noun="link" data-nouns="links"{% endif %}>
+<div class="card shadow-sm mb-3" data-search-section>
     <div class="card-body">
-        <div class="delete-head">
-            <h2 class="h5">Important Links</h2>
-            {% if links_mode %}{{ delete_tools('linksDelete', url_for('main.delete_link')) }}{% endif %}
-        </div>
+        <h2 class="h5 mb-3">Important Links</h2>
 
         {% if can('upload_files') %}
         <form action="{{ url_for('main.add_link') }}" method="POST" class="row g-2 mb-3 align-items-start" novalidate>
@@ -47,7 +46,7 @@
             <table class="table table-striped table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>{% if links_mode %}{{ tick_all('link') }}{% endif %}Title</th>
+                        <th>{% if delete_mode and links %}{{ tick_all('link') }}{% endif %}Title</th>
                         <th>Link</th>
                         <th class="text-center">Actions</th>
                     </tr>
@@ -55,7 +54,7 @@
                 <tbody>
                     {% for link in links %}
                     <tr class="search-item" data-search="{{ link.title }} {{ link.url }}">
-                        <td>{% if links_mode %}{{ tick('linksDelete', link.id, link.title) }}{% endif %}{{ link.title }}</td>
+                        <td>{% if delete_mode %}{{ tick('linkageDelete', link.id, link.title, 'link', 'link_ids') }}{% endif %}{{ link.title }}</td>
                         <td><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.url }}</a></td>
                         <td class="text-center">
                             {% if can('edit_files') %}
@@ -84,12 +83,9 @@
 </div>
 
 <!-- Important files (PDF, DOCX, XLSX): upload, download, edit, delete -->
-<div class="card shadow-sm mb-3" data-search-section{% if files_mode %} data-delete-mode data-noun="file" data-nouns="files"{% endif %}>
+<div class="card shadow-sm mb-3" data-search-section>
     <div class="card-body">
-        <div class="delete-head">
-            <h2 class="h5">Important Files</h2>
-            {% if files_mode %}{{ delete_tools('filesDelete', url_for('main.delete_file')) }}{% endif %}
-        </div>
+        <h2 class="h5 mb-3">Important Files</h2>
 
         {% if can('upload_files') %}
         <form action="{{ url_for('main.upload_file') }}" method="POST" enctype="multipart/form-data" class="row g-2 mb-1 align-items-start" novalidate>
@@ -112,7 +108,7 @@
             <table class="table table-striped table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>{% if files_mode %}{{ tick_all('file') }}{% endif %}Title</th>
+                        <th>{% if delete_mode and files %}{{ tick_all('file') }}{% endif %}Title</th>
                         <th>File</th>
                         <th>Size</th>
                         <th>Uploaded</th>
@@ -122,7 +118,7 @@
                 <tbody>
                     {% for f in files %}
                     <tr class="search-item" data-search="{{ f.title }} {{ f.filename }}">
-                        <td>{% if files_mode %}{{ tick('filesDelete', f.id, f.title) }}{% endif %}{{ f.title }}</td>
+                        <td>{% if delete_mode %}{{ tick('linkageDelete', f.id, f.title, 'file', 'file_ids') }}{% endif %}{{ f.title }}</td>
                         <td>{{ f.filename }}</td>
                         <td class="text-nowrap">
                             {% if f.size is none %}—
@@ -309,6 +305,7 @@
     </div>
 </div>
     </div>
+</div>
 </div>
 {% endcall %}
 

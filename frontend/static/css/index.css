@@ -1496,15 +1496,18 @@ body.is-navigating .sidebar .nav-link.is-navigation-target {
     border-radius: 8px;
 }
 
-/* a table's "Delete mode" button beside its title (delete_mode.html) */
+/* delete mode's trashcan (delete_mode.html): beside a search bar, or beside an Archives table's title */
 .skel-delete-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 
-.skel-delete-toggle {
-    width: 102px;
+.skel-delete-icon {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
 }
 
 /* ---------- Cards ---------- */
@@ -2464,14 +2467,10 @@ div.dash-item:hover {
     margin-bottom: 0;
 }
 
-.delete-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
+.delete-tools,
 .delete-bar {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
 }
@@ -2480,11 +2479,89 @@ div.dash-item:hover {
     display: none;
 }
 
-.delete-count {
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-    color: var(--ix-muted);
+/* Icons only (delete_mode.html): the trashcan, and while it is on, what to do with the ticked rows */
+.delete-icon {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: var(--ix-green-700);
+    background: var(--ix-khaki-100);
+    border: 1.5px solid var(--ix-khaki-500);
+    border-radius: 10px;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s, scale 0.16s ease-out;
+}
+
+.delete-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.delete-icon:hover:not(:disabled) {
+    background: var(--ix-khaki-300);
+}
+
+.delete-icon:active:not(:disabled) {
+    scale: 0.97;
+}
+
+.delete-icon:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(102, 151, 81, 0.6);
+}
+
+.delete-icon.is-danger {
+    color: var(--ix-brick);
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.delete-icon.is-danger:hover:not(:disabled),
+.delete-toggle[aria-pressed="true"] {
+    color: #fff;
+    background: var(--ix-brick);
+    border-color: var(--ix-brick);
+}
+
+.delete-icon:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.delete-icon[aria-busy="true"] {
+    cursor: progress;
+}
+
+/* how many rows are ticked, on each action icon; empty (none ticked) shows nothing */
+.delete-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    color: #fff;
+    background: var(--ix-brick);
+    border-radius: 999px;
+}
+
+.delete-icon:not(.is-danger) .delete-badge {
+    background: var(--ix-green-600);
+}
+
+.delete-badge:empty {
+    display: none;
 }
 
 .row-select,

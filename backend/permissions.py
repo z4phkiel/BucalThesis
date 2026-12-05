@@ -100,7 +100,7 @@ ENDPOINT_PERMISSIONS = {
     'linkagefiles': 'view_linkage', 'download_file': 'view_linkage', 'view_picture': 'view_linkage',
     'add_link': 'upload_files', 'upload_file': 'upload_files', 'upload_picture': 'upload_files',
     'edit_link': 'edit_files', 'edit_file': 'edit_files',
-    'delete_link': 'edit_files', 'delete_file': 'edit_files', 'delete_picture': 'edit_files',
+    'delete_linkage': 'edit_files', 'delete_picture': 'edit_files',
     'archives': 'archives', 'restore_archived': 'archives', 'delete_archived': 'archives',
     'accounts': 'view_accounts', 'create_account': 'create_accounts',
     'edit_account': 'edit_accounts', 'change_account_password': 'edit_accounts', 'delete_account': 'delete_accounts',

@@ -981,9 +981,9 @@ def student_detail(student_id):
     return render_template('student.html', student=student)
 
 
-def ticked_ids():
+def ticked_ids(field='ids'):
     """The rows ticked in a table's delete mode (delete-mode.js), or one row's id from its menu."""
-    return request.form.getlist('ids', type=int)
+    return request.form.getlist(field, type=int)
 
 
 @main_bp.route("/enrolled/archive", methods=['POST'])
@@ -1766,29 +1766,6 @@ def edit_link(link_id):
     return redirect(url_for('main.linkagefiles'))
  
  
-def archive_linkage(model, noun):
-    """Move the ticked links or files to the Archives. Ones already there (e.g. from another tab) are skipped."""
-    ids = ticked_ids()
-    items = active(model).filter(model.id.in_(ids)).order_by(model.id).all() if ids else []
-    for item in items:
-        item.archived_at = utc_now()
-        log_activity('linkage', 'DELETE', f'Moved {noun} {named(item.title)} to the Archives',
-                     log_changes(log_snapshot(item, LOG_FIELDS[model]), {}))
-    db.session.commit()
-    if not items:
-        flash(f'Nothing was moved: those {noun}s are already in the Archives.', 'warning')
-    elif len(items) == 1:
-        flash(f'{noun.capitalize()} moved to the Archives.', 'success')
-    else:
-        flash(f'Moved {len(items)} {noun}s to the Archives.', 'success')
-    return redirect(url_for('main.linkagefiles'))
-
-
-@main_bp.route("/linkage/links/delete", methods=['POST'])
-def delete_link():
-    return archive_linkage(LinkItem, 'link')
- 
- 
 # ----- Files -----
  
 @main_bp.route("/linkage/files/upload", methods=['POST'])
@@ -1843,9 +1820,31 @@ def edit_file(file_id):
     return redirect(url_for('main.linkagefiles'))
  
  
-@main_bp.route("/linkage/files/delete", methods=['POST'])
-def delete_file():
-    return archive_linkage(FileItem, 'file')
+@main_bp.route("/linkage/delete", methods=['POST'])
+def delete_linkage():
+    """Move the ticked links and files to the Archives in one step (the page's delete mode covers both tables).
+    Ones already there (e.g. from another tab) are skipped."""
+    moved = {}
+    for model, noun in ((LinkItem, 'link'), (FileItem, 'file')):
+        ids = ticked_ids(f'{noun}_ids')
+        items = active(model).filter(model.id.in_(ids)).order_by(model.id).all() if ids else []
+        for item in items:
+            item.archived_at = utc_now()
+            log_activity('linkage', 'DELETE', f'Moved {noun} {named(item.title)} to the Archives',
+                         log_changes(log_snapshot(item, LOG_FIELDS[model]), {}))
+        if items:
+            moved[noun] = len(items)
+    db.session.commit()
+
+    total = sum(moved.values())
+    if not total:
+        flash('Nothing was moved: those items are already in the Archives.', 'warning')
+    elif total == 1:
+        flash(f'{next(iter(moved)).capitalize()} moved to the Archives.', 'success')
+    else:
+        counts = ' and '.join(f'{count} {noun}' + ('s' if count > 1 else '') for noun, count in moved.items())
+        flash(f'Moved {counts} to the Archives.', 'success')
+    return redirect(url_for('main.linkagefiles'))
  
  
 @main_bp.route("/linkage/files/<int:file_id>/download")

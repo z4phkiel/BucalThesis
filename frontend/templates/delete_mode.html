@@ -1,32 +1,47 @@
-{# Delete mode (delete-mode.js): a table's toggle, its bar of actions and the batch form the rows' checkboxes belong to.
-   The page puts data-delete-mode, data-noun and data-nouns on an element holding these and the table.
-   An Archives table passes delete_url: its bar has Restore and Delete permanently (archives.js fills that popup);
-   other tables move the ticked rows to the Archives. fetch: sent without leaving the page (the Masterlist). #}
+{# Delete mode (delete-mode.js): a trashcan that turns it on, icons for what to do with the ticked rows (each with a
+   count badge), and the batch form the rows' checkboxes belong to. Icons only: each has a tooltip and a label for
+   screen readers, which delete-mode.js keeps up to date with the count.
+   The page puts data-delete-mode and data-noun on an element holding these and the table(s).
+   An Archives table passes delete_url: Restore and Delete permanently (archives.js fills that popup); other tables
+   move the ticked rows to the Archives. fetch: sent without leaving the page (the Masterlist). #}
 {% macro delete_tools(form_id, action, delete_url=None, fetch=False) %}
 <div class="delete-tools">
+    <span class="visually-hidden" data-delete-count aria-live="polite"></span>
     <div class="delete-bar" data-delete-bar hidden>
-        <span class="delete-count" data-delete-count aria-live="polite">0 selected</span>
         {% if delete_url %}
-        <button type="button" class="btn btn-sm btn-success" data-delete-action="restore" disabled>Restore</button>
-        <button type="button" class="btn btn-sm btn-danger" data-delete-action="delete" disabled
-                data-bs-toggle="modal" data-bs-target="#deleteForeverModal" data-action="{{ delete_url }}">Delete permanently</button>
+        <button type="button" class="delete-icon" data-delete-action="restore" aria-label="Restore" title="Restore" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5"/></svg>
+            <span class="delete-badge" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="delete-icon is-danger" data-delete-action="delete" aria-label="Delete permanently"
+                title="Delete permanently" disabled data-bs-toggle="modal" data-bs-target="#deleteForeverModal" data-action="{{ delete_url }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11l4 5M14 11l-4 5"/></svg>
+            <span class="delete-badge" aria-hidden="true"></span>
+        </button>
         {% else %}
-        <button type="button" class="btn btn-sm btn-danger" data-delete-action="archive" disabled>Move to Archives</button>
+        <button type="button" class="delete-icon is-danger" data-delete-action="archive" aria-label="Move to Archives" title="Move to Archives" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>
+            <span class="delete-badge" aria-hidden="true"></span>
+        </button>
         {% endif %}
     </div>
-    <button type="button" class="btn btn-sm btn-success" data-delete-toggle aria-pressed="false">Delete mode</button>
+    <button type="button" class="delete-icon delete-toggle" data-delete-toggle aria-pressed="false" aria-label="Delete mode" title="Delete mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></svg>
+    </button>
     <form id="{{ form_id }}" action="{{ action }}" method="POST" data-delete-form="{{ 'restore' if delete_url else 'archive' }}"{% if fetch %} data-fetch{% endif %} hidden>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>
 </div>
 {% endmacro %}
 
-{# The box in the first header cell: ticks the rows shown now (not those left out by a search or on another page) #}
-{% macro tick_all(nouns) -%}
-<input type="checkbox" class="form-check-input select-all" aria-label="Select every {{ nouns }} shown">
+{# The box in a table's first header cell: ticks that table's rows shown now (not those left out by a search or on
+   another page) #}
+{% macro tick_all(noun) -%}
+<input type="checkbox" class="form-check-input select-all" aria-label="Select every {{ noun }} shown">
 {%- endmacro %}
 
-{# The box in a row's first cell #}
-{% macro tick(form_id, id, name) -%}
-<input type="checkbox" class="form-check-input row-select" name="ids" value="{{ id }}" form="{{ form_id }}" data-name="{{ name }}" aria-label="Select {{ name }}">
+{# The box in a row's first cell. noun names the row's kind, so a mixed batch reads "2 links and 1 file"; field is the
+   form field it posts as. #}
+{% macro tick(form_id, id, name, noun, field='ids') -%}
+<input type="checkbox" class="form-check-input row-select" name="{{ field }}" value="{{ id }}" form="{{ form_id }}" data-name="{{ name }}" data-noun="{{ noun }}" aria-label="Select {{ name }}">
 {%- endmacro %}
